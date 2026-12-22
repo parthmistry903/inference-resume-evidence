@@ -1,0 +1,143 @@
+# The whole project on one computer. Start it with `make up`.
+
+name: inference
+
+x-aws: &aws
+  AWS_ENDPOINT_URL: http://aws:4566
+  AWS_REGION: ${AWS_REGION}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+  AWS_NAME_PREFIX: ${AWS_NAME_PREFIX}
+
+x-health: &health
+  interval: 30s
+  timeout: 10s
+  start_period: 60s
+  start_interval: 2s
+
+# The parser and the worker touch this file after every look at their queue, at least every 20 seconds.
+# Six minutes also covers one message that uses its full five.
+x-queue-health: &queue-health
+  <<: *health
+  test: test -n "$(find /tmp/alive -mmin -6)"
+
+services:
+  mongo:
+    image: mongo:8.0.40
+    command: --wiredTigerCacheSizeGB 0.25
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+      MONGO_VAULT_PASSWORD: ${MONGO_VAULT_PASSWORD}
+    volumes:
+      - ./backend/mongo-init.js:/docker-entrypoint-initdb.d/init.js:ro
+      - mongo:/data/db
+    ports: ['127.0.0.1:27017:27017']
+    networks: [default, inside]
+    healthcheck:
+      <<: *health
+      # By name, not localhost: while the logins are being created MongoDB answers only on localhost.
+      test: mongosh --quiet mongodb://mongo/ --eval 'db.runCommand("ping")'
+
+  # Floci: S3, SQS and KMS
+  aws:
+    image: floci/floci:2.7.0
+    environment:
+      FLOCI_STORAGE_MODE: hybrid
+      FLOCI_AUTH_VALIDATE_SIGNATURES: 'true'
+    volumes: ['aws:/app/data']
+    ports: ['127.0.0.1:4566:4566']
+    networks: [default, inside]
+
+  # Login and Firestore
+  firebase:
+    build: firebase
+    init: true
+    stop_signal: SIGINT # saves its data to the volume before it stops
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+    volumes: ['firebase:/data']
+    ports: ['127.0.0.1:9099:9099', '127.0.0.1:8080:8080']
+    healthcheck:
+      <<: *health
+      test: wget -qO- http://127.0.0.1:9099 && wget -qO- http://127.0.0.1:8080
+
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    image: inference-backend
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *aws
+      MONGO_URL: mongodb://app:${MONGO_APP_PASSWORD}@mongo/inference
+      VAULT_URL: mongodb://vault:${MONGO_VAULT_PASSWORD}@mongo/vault
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL}
+      WEB_ORIGIN: ${WEB_ORIGIN}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      FIREBASE_AUTH_EMULATOR_HOST: firebase:9099
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      mongo: { condition: service_healthy }
+      aws: { condition: service_healthy }
+      firebase: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: wget -qO- http://127.0.0.1:3000/health
+
+  # Opens untrusted files, so it sits only on the network with no way out.
+  parser:
+    image: inference-backend
+    command: node src/parser.ts
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *aws
+      MONGO_URL: mongodb://app:${MONGO_APP_PASSWORD}@mongo/inference
+      VAULT_URL: mongodb://vault:${MONGO_VAULT_PASSWORD}@mongo/vault
+    networks: [inside]
+    depends_on:
+      api: { condition: service_healthy } # the API creates the buckets and queues
+    healthcheck: *queue-health
+
+  # Can reach the internet, so it gets no vault login.
+  worker:
+    image: inference-backend
+    command: node src/worker.ts
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *aws
+      MONGO_URL: mongodb://app:${MONGO_APP_PASSWORD}@mongo/inference
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      FIRESTORE_EMULATOR_HOST: firebase:8080
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck: *queue-health
+
+  web:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    init: true
+    environment:
+      API_URL: http://api:3000
+      VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+    volumes: # edits show up without a rebuild
+      - ./frontend/src:/app/frontend/src
+      - ./shared:/app/shared
+    ports: ['127.0.0.1:5173:5173']
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: wget -qO- http://127.0.0.1:5173
+
+networks:
+  inside:
+    internal: true
+
+volumes:
+  mongo:
+  aws:
+  firebase:

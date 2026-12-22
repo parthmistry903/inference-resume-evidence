@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Signed-in people can read live progress. Only the server writes, and it bypasses these rules.
+    match /batches/{batchId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+  }
+}
