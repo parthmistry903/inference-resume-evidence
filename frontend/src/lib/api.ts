@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import type { Application, Batch, DecisionInput, Job, JobInput, LedgerRecord, Person, Status } from '../../../shared/types.ts'
 import type { Problem } from '../../../shared/chain.ts'
 import type { z } from 'zod'
-import { idToken } from './auth.ts'
+import { ask } from './server.ts'
 
 export class ApiError extends Error {
   code: string
@@ -17,14 +17,10 @@ export async function api<T>(method: Method, path: string, body?: unknown) {
   return (await (await request(method, path, body)).json()) as T
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 async function request(method: Method, path: string, body?: unknown) {
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers: { authorization: `Bearer ${await idToken()}`, 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch(() => {
+  const response = await ask(method, path, body).catch(() => {
     throw new ApiError('OFFLINE', 'The server did not answer. Check that it is running, then try again.')
   })
   if (response.ok) return response
@@ -35,7 +31,7 @@ async function request(method: Method, path: string, body?: unknown) {
 // ---- Shapes ----
 
 // JSON has no dates, so they arrive as text
-type Json<T> = T extends Date ? string : T extends object ? { [Key in keyof T]: Json<T[Key]> } : T
+export type Json<T> = T extends Date ? string : T extends object ? { [Key in keyof T]: Json<T[Key]> } : T
 
 export type Counts = Partial<Record<Status, number>>
 export type JobRow = Json<Job> & { applications: Counts }

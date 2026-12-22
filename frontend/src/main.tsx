@@ -13,6 +13,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <Landing /> },
       { path: '/how', lazy: async () => ({ Component: (await import('./pages/how/How.tsx')).How }) },
+      { path: '/xray', lazy: async () => ({ Component: (await import('./pages/xray/XRay.tsx')).XRay }) },
       { path: '/login', lazy: async () => ({ Component: (await import('./pages/Login.tsx')).Login }) },
       { path: '*', element: <NotFound /> },
     ],

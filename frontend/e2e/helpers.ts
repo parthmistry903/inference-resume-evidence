@@ -1,9 +1,10 @@
 // Shared by the browser tests: signing in, resumes to send, and a page that fails the test when anything goes wrong in it.
+import AxeBuilder from '@axe-core/playwright'
 import { test as base, expect, type Page } from '@playwright/test'
 import { PDFDocument, rgb } from 'pdf-lib'
 
 export const test = base.extend<{ quiet: void }>({
-  // Every test also proves that the browser console stayed clean.
+  // Every test also proves that no request failed and that the browser console stayed clean.
   quiet: [
     async ({ page }, use) => {
       const problems: string[] = []
@@ -12,6 +13,7 @@ export const test = base.extend<{ quiet: void }>({
         if (['error', 'warning'].includes(message.type()) && !message.text().includes('Reduced Motion')) problems.push(message.text())
       })
       page.on('pageerror', (error) => problems.push(error.message))
+      page.on('response', (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`))
       await use()
       expect(problems).toEqual([])
     },
@@ -68,4 +70,22 @@ export async function jobWith(page: Page, headers: { authorization: string }, dr
   await expect.poll(async () => (await ask<{ total: number }>('get', `/jobs/${_id}/applications?status=READY`)).total, { timeout: 40_000 }).toBe(files.length)
   await ask('put', `/jobs/${_id}`, { ...input, status: 'CLOSED' })
   return { title: input.title, path: `/app/jobs/${_id}` }
+}
+
+export async function scan(page: Page, what: string) {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]!.html}`), what).toEqual([])
+}
+
+// Opens each address at three widths: nothing sticks out sideways, and the axe scan finds nothing.
+export async function checkScreens(page: Page, screens: [path: string, ready: string][]) {
+  for (const [path, ready] of screens) {
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(path)
+      await expect(page.getByText(ready).first()).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}`).toBe(width)
+      await scan(page, `${path} at ${width}`)
+    }
+  }
 }

@@ -1,6 +1,6 @@
 // Hides who the person is before any text leaves the parser: name, contact details, address,
 // pronouns and graduation years become tokens such as [NAME]. A token keeps its place on the page.
-import { union } from '../../../shared/sanitize.ts'
+import { union } from '../../../shared/pixels.ts'
 import type { Line, Person, Word } from '../../../shared/types.ts'
 import { sectionsOf, textOf } from './sections.ts'
 

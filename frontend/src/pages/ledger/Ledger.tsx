@@ -1,15 +1,18 @@
 // The signed records of everything that happened, newest first, and a button that checks all of them.
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Problem as Finding } from '../../../../shared/chain.ts'
 import type { LedgerRecord } from '../../../../shared/types.ts'
 import { api, useLedger, type Verdict } from '../../lib/api.ts'
 import { count, eventNames, when } from '../../lib/format.ts'
+import { recorded } from '../../lib/recorded.ts'
 import { Blocks } from '../../ui/Blocks.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { CountUp } from '../../ui/CountUp.tsx'
 import { PlusMinus } from '../../ui/PlusMinus.tsx'
 import { Empty, Loading, Problem } from '../../ui/States.tsx'
+import { Tamper } from './Tamper.tsx'
 
 const MOST_SQUARES = 600 // shortcut: a longer ledger draws only its newest records
 
@@ -24,6 +27,7 @@ const findings: Record<Finding['problem'], string> = {
 
 export function Ledger() {
   const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useLedger()
+  const queries = useQueryClient()
   const verify = useMutation({ mutationFn: () => api<Verdict>('GET', '/ledger/verify') })
 
   if (error && !data) return <Problem error={error} onRetry={() => void refetch()} />
@@ -32,6 +36,11 @@ export function Ledger() {
   const { total } = data.pages[0]!
   const newest = records[0]?.seq ?? 0
   const bad = new Set(verify.data?.problems.map(({ seq }) => seq))
+  const changed = new Set(verify.data?.problems.filter(({ problem }) => problem === 'CHANGED').map(({ seq }) => seq))
+  const onTampered = async () => {
+    await queries.invalidateQueries({ queryKey: ['ledger'] })
+    verify.mutate()
+  }
   return (
     <>
       <title>Ledger · Inference</title>
@@ -50,7 +59,7 @@ export function Ledger() {
           />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div role="status" className="max-w-[46ch]">
-              {verify.isPending ? 'Checking every record against its signature and its locked copy…' : verify.data ? <Answer verdict={verify.data} /> : <span className="text-muted">Not checked since you opened this page.</span>}
+              {verify.isPending ? recorded ? 'Checking every record and its signature…' : 'Checking every record against its signature and its locked copy…' : verify.data ? <Answer verdict={verify.data} /> : <span className="text-muted">{recorded ? 'Try to cheat: open a record below, change something in it, and see what the check says.' : 'Not checked since you opened this page.'}</span>}
             </div>
             <Button disabled={verify.isPending || !records.length} onClick={() => verify.mutate()}>
               {verify.data ? 'Verify again' : 'Verify all records'}
@@ -64,7 +73,9 @@ export function Ledger() {
         {records.length ? (
           <ol className="border-t border-line">
             {records.map((record) => (
-              <Record key={record.seq} record={record} bad={bad.has(record.seq)} />
+              <Record key={record.seq} record={record} bad={bad.has(record.seq)}>
+                {recorded && <Tamper key={record.at + JSON.stringify(record.data)} record={record} changed={changed.has(record.seq)} onDone={() => void onTampered()} />}
+              </Record>
             ))}
           </ol>
         ) : (
@@ -81,7 +92,7 @@ export function Ledger() {
 }
 
 function Answer({ verdict: { ok, checked, problems } }: { verdict: Verdict }) {
-  if (ok) return <span className="text-found">{count(checked, 'record')} checked. All signed, all in the chain, all the same as their locked copies.</span>
+  if (ok) return <span className="text-found">{count(checked, 'record')} checked. {recorded ? 'All signed and all in the chain. Your browser did the check. The locked copies in S3 are not part of this recording.' : 'All signed, all in the chain, all the same as their locked copies.'}</span>
   return (
     <div className="text-hidden">
       <p>
@@ -98,7 +109,7 @@ function Answer({ verdict: { ok, checked, problems } }: { verdict: Verdict }) {
   )
 }
 
-function Record({ record, bad }: { record: LedgerRecord; bad: boolean }) {
+function Record({ record, bad, children }: { record: LedgerRecord; bad: boolean; children?: ReactNode }) {
   const { seq, event, applicationId, at, data, prevHash, hash, signature } = record
   const facts: [string, string][] = [...Object.entries(data).map(([name, value]): [string, string] => [name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`), String(value)]), ['previous hash', prevHash], ['hash', hash], ['signature', signature]]
   return (
@@ -127,6 +138,7 @@ function Record({ record, bad }: { record: LedgerRecord; bad: boolean }) {
           <Link to={`/app/applications/${applicationId}`} className="label mt-4 inline-block hover:text-film">
             Open the resume
           </Link>
+          {children}
         </div>
       </details>
     </li>

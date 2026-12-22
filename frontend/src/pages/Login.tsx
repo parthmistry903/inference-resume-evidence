@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import { signIn, useSession } from '../lib/auth.ts'
+import { recorded } from '../lib/recorded.ts'
 import { Button } from '../ui/Button.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { Logo } from '../ui/Logo.tsx'
@@ -64,7 +65,7 @@ export function Login() {
           ))}
         </div>
 
-        <details className="group mt-6 text-center">
+        {!recorded && <details className="group mt-6 text-center">
           <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-control p-2 text-muted hover:text-ink">
             Use your own account
             <Icon name="chevron" className="size-3 transition-transform duration-180 group-open:rotate-180" />
@@ -82,7 +83,7 @@ export function Login() {
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
-        </details>
+        </details>}
         <p role="alert" className="mt-4 text-center text-hidden">
           {problem}
         </p>

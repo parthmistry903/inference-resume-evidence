@@ -1,13 +1,15 @@
 // The drop zone. Choosing files, sending them and watching them being read all happen in this one panel.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { MAX_FILES } from '../../../../shared/types.ts'
 import { api, countUnread, type JobDetail } from '../../lib/api.ts'
 import { count, when } from '../../lib/format.ts'
 import { useProgress, type Progress } from '../../lib/progress.ts'
+import { recorded } from '../../lib/recorded.ts'
 import { sortFiles, uploadResumes, type Refused } from '../../lib/upload.ts'
 import { Blocks } from '../../ui/Blocks.tsx'
-import { Button } from '../../ui/Button.tsx'
+import { Button, ButtonLink } from '../../ui/Button.tsx'
+import { DropZone } from '../../ui/DropZone.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { Problem } from '../../ui/States.tsx'
 
@@ -44,6 +46,14 @@ export function AddResumes({ job }: { job: JobDetail }) {
     <Panel title={busy ? 'This batch' : 'Add resumes'} dark={busy} className="flex flex-col lg:col-span-5">
       {job.status === 'CLOSED' ? (
         <p className="text-muted">This job is closed, so it takes no new resumes.</p>
+      ) : recorded ? (
+        <div className="flex flex-1 flex-col justify-between gap-6 rounded-control border border-dashed border-muted bg-ground p-5">
+          <p>
+            Here you would drop up to {MAX_FILES} resumes and watch them being read. This public site has no server to read them.
+            <span className="mt-2 block text-muted">Your browser can still X-ray one PDF for hidden text. The file stays on your computer.</span>
+          </p>
+          <ButtonLink to="/xray" className="self-start">X-ray your own PDF</ButtonLink>
+        </div>
       ) : upload.isPending ? (
         <div role="status" className="flex flex-1 flex-col justify-between gap-6">
           <Blocks label={`${sent} of ${files.length} sent`} colours={files.map((_, i) => (i < sent ? 'bg-ink' : 'bg-line'))} />
@@ -71,7 +81,7 @@ export function AddResumes({ job }: { job: JobDetail }) {
       ) : batchId ? (
         <Reading key={batchId} batchId={batchId} onDone={() => setStarted(undefined)} />
       ) : (
-        <DropZone onChoose={choose} />
+        <DropZone multiple title="Drop PDFs here" hint={`Up to ${MAX_FILES} at a time, 10 MB and 10 pages each. File names stay on this computer.`} onChoose={choose} />
       )}
       {refused.length > 0 && (
         <div role="alert" className="mt-5 rounded-control bg-hidden-soft p-4 text-small text-hidden">
@@ -86,34 +96,6 @@ export function AddResumes({ job }: { job: JobDetail }) {
         </div>
       )}
     </Panel>
-  )
-}
-
-function DropZone({ onChoose }: { onChoose: (files: FileList) => void }) {
-  const [over, setOver] = useState(false)
-  const drag = (inside: boolean) => (event: DragEvent) => {
-    event.preventDefault() // without this the browser opens the file
-    setOver(inside)
-  }
-  return (
-    <label
-      onDragOver={drag(true)}
-      onDragLeave={drag(false)}
-      onDrop={(event) => {
-        drag(false)(event)
-        onChoose(event.dataTransfer.files)
-      }}
-      className={`flex min-h-56 flex-1 cursor-pointer flex-col justify-between rounded-control border border-dashed p-5 transition-colors duration-180 has-focus-visible:outline-2 has-focus-visible:outline-film ${
-        over ? 'border-film bg-film-soft' : 'border-muted bg-ground hover:bg-sunken'
-      }`}
-    >
-      <span className="text-title">
-        {over ? 'Let go' : 'Drop PDFs here'}
-        <span className="block text-muted">{over ? 'to add them' : 'or click to choose'}</span>
-      </span>
-      <span className="text-small text-muted">Up to {MAX_FILES} at a time, 10 MB and 10 pages each. File names stay on this computer.</span>
-      <input type="file" multiple accept="application/pdf,.pdf" className="sr-only" onChange={(event) => event.target.files && onChoose(event.target.files)} />
-    </label>
   )
 }
 

@@ -13,7 +13,7 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { config } from '../config.ts'
-import type { FileStart } from '../engines/pdf.ts'
+import type { FileStart } from '../../../shared/pdf.ts'
 import type { LedgerRecord } from '../../../shared/types.ts'
 
 export const RAW = `${config.AWS_NAME_PREFIX}-raw`

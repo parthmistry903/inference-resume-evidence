@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "e2e": "playwright test"
+    "build:snapshot": "vite build --mode snapshot",
+    "e2e": "playwright test",
+    "e2e:snapshot": "playwright test --config playwright.snapshot.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.1",

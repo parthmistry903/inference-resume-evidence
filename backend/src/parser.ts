@@ -1,9 +1,9 @@
 // Program 2 of 3. Opens each resume. It has no internet access, because a resume is an untrusted file.
 import { createHash } from 'node:crypto'
+import { pdfProblem } from '../../shared/pdf.ts'
 import { Application } from '../../shared/types.ts'
 import { bandOf } from './engines/integrity.ts'
-import { pdfProblem } from './engines/pdf.ts'
-import { readResume } from './engines/resume.ts'
+import { readInTime } from './engines/thread.ts'
 import { textOf } from './engines/sections.ts'
 import { flagCopies, saveSignature } from './services/copies.ts'
 import { applications } from './services/db.ts'
@@ -36,7 +36,7 @@ async function processResume(applicationId: string): Promise<Partial<Application
   if (problem) return { status: 'FAILED', failure: problem }
   const bytes = await readPdf(applicationId)
   const known = await readPerson(applicationId) // the ATS may have sent the name
-  const resume = await readResume(bytes, known?.name ?? null, new Date())
+  const resume = await readInTime(bytes, known?.name ?? null)
   if (typeof resume === 'string') return { status: 'FAILED', failure: resume }
 
   const { masked, lines, findings, signals, images, pages } = resume

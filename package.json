@@ -15,7 +15,9 @@
     "lint": "eslint . --max-warnings 0",
     "test": "npm test -w backend",
     "build": "npm run build -w frontend",
-    "e2e": "npm run e2e -w frontend"
+    "build:snapshot": "npm run build:snapshot -w frontend",
+    "e2e": "npm run e2e -w frontend",
+    "e2e:snapshot": "npm run e2e:snapshot -w frontend"
   },
   "dependencies": {
     "mupdf": "1.28.6",

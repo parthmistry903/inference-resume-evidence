@@ -2,6 +2,7 @@
 import { Link, useSearchParams } from 'react-router'
 import { useCandidates, type Candidate, type JobDetail } from '../../lib/api.ts'
 import { count, when } from '../../lib/format.ts'
+import { recorded } from '../../lib/recorded.ts'
 import { BandChip } from '../../ui/BandChip.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Icon } from '../../ui/Icon.tsx'
@@ -53,7 +54,7 @@ export function Candidates({ job }: { job: JobDetail }) {
         filter.size ? (
           <Empty title="Nobody here">No resume fits these filters.</Empty>
         ) : (
-          <Empty title="No resumes yet">Drop some PDFs above. Each one appears here as soon as it is queued.</Empty>
+          <Empty title="No resumes yet">{recorded ? 'Reading new resumes needs a server, and this public site has none. The recorded jobs have resumes to look at.' : 'Drop some PDFs above. Each one appears here as soon as it is queued.'}</Empty>
         )
       ) : (
         <Table rows={data.applications} version={job.rubric.version} />

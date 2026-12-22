@@ -1,4 +1,4 @@
-.PHONY: up down reset seed ats test e2e eval eval-evidence logs
+.PHONY: up down reset seed ats test e2e eval eval-evidence snapshot e2e-snapshot logs
 
 # Build and start everything, then wait until every part is healthy
 up: .env
@@ -41,6 +41,17 @@ eval:
 # A free key takes about 80 calls and 15 minutes or more; without a key it takes seconds
 eval-evidence:
 	docker compose exec worker node src/seed/eval-evidence.ts
+
+# Make the public site again: delete all local data, seed, record every answer, build into frontend/dist.
+# With a model key in .env, the model finds the quotes instead of the keyword matcher
+snapshot: reset seed
+	cd backend && node --env-file=../.env src/seed/snapshot.ts
+	npm run build:snapshot
+
+# Click through the public site. Needs no Docker
+e2e-snapshot:
+	npm run build:snapshot
+	npm run e2e:snapshot
 
 logs:
 	docker compose logs --follow api parser worker

@@ -3,7 +3,7 @@
 // The same code runs in the parser and, on the public site, in the visitor's browser.
 import * as mupdf from 'mupdf'
 import { findLetters, isOverprinted, letterAt, type Letter } from './letters.ts'
-import { areaOf, countClaims, countColours, distance, MIN_CONTRAST, strongest, type Colour } from './pixels.ts'
+import { areaOf, countClaims, countColours, distance, MIN_CONTRAST, strongest, union, type Colour } from './pixels.ts'
 import type { Hidden, Line, Word } from './types.ts'
 
 const DPI = 150
@@ -130,11 +130,4 @@ const boxOf = (quad: mupdf.Quad): Box => [
   Math.min(quad[1], quad[3], quad[5], quad[7]),
   Math.max(quad[0], quad[2], quad[4], quad[6]),
   Math.max(quad[1], quad[3], quad[5], quad[7]),
-]
-
-export const union = (a: Box, b: Box): Box => [
-  Math.min(a[0], b[0]),
-  Math.min(a[1], b[1]),
-  Math.max(a[2], b[2]),
-  Math.max(a[3], b[3]),
 ]

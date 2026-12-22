@@ -1,4 +1,5 @@
 // The problem, shown on the same corner of the same page: what a person sees, and what software reads.
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Label } from '../../ui/Label.tsx'
 import { Rise } from '../../ui/Rise.tsx'
 import { TwoTone } from '../../ui/TwoTone.tsx'
@@ -34,6 +35,10 @@ export function TwoReaders() {
       <Rise className="mt-8 grid gap-x-12 gap-y-4 text-lead md:grid-cols-2">
         <p className="max-w-[46ch]">Inference takes those words out before anything else reads the resume, and keeps them as proof.</p>
         <p className="max-w-[46ch] text-muted">Then it hides who the person is. In the picture, the name has already become a tag.</p>
+      </Rise>
+      <Rise className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <ButtonLink to="/xray">X-ray your own PDF</ButtonLink>
+        <p className="text-small text-muted">It is read in your browser and never leaves your computer.</p>
       </Rise>
     </section>
   )

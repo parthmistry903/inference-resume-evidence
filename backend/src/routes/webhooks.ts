@@ -1,9 +1,9 @@
 // Resumes sent by an ATS (applicant tracking system). There is no login: the signature proves who sent it.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import express, { Router, type Request } from 'express'
+import { pdfProblem } from '../../../shared/pdf.ts'
 import { Application, Batch, WebhookEvent } from '../../../shared/types.ts'
 import { config } from '../config.ts'
-import { pdfProblem } from '../engines/pdf.ts'
 import { checkInput, HttpError, limitPerMinute } from '../http.ts'
 import { applications, batches, ignoreDuplicate } from '../services/db.ts'
 import { savePdf } from '../services/storage.ts'

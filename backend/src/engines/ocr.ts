@@ -3,7 +3,8 @@
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 import { createWorker, OEM, type Worker } from 'tesseract.js'
-import { union, type Finding } from '../../../shared/sanitize.ts'
+import { union } from '../../../shared/pixels.ts'
+import type { Finding } from '../../../shared/sanitize.ts'
 import type { Line, Word } from '../../../shared/types.ts'
 
 // The language file comes with an npm package, so it is inside the image and nothing is downloaded.

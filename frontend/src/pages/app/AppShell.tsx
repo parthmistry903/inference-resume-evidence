@@ -7,6 +7,8 @@ import { queryClient } from '../../lib/queryClient.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Navbar } from '../../ui/Navbar.tsx'
 import { Problem } from '../../ui/States.tsx'
+import { recorded } from '../../lib/recorded.ts'
+import { RecordingNote } from './RecordingNote.tsx'
 
 const roles: Record<string, string> = { admin: 'Talent lead', recruiter: 'Recruiter' }
 
@@ -32,6 +34,7 @@ export function AppShell() {
       />
       {/* The key makes each page rise in as it opens */}
       <main key={pathname} className="page min-h-dvh animate-rise pt-28 pb-18">
+        {recorded && <RecordingNote />}
         {role ? <Outlet /> : <Problem error={new Error('This account has no role yet, so it can’t open anything. Ask a talent lead for one.')} />}
       </main>
       <ScrollRestoration />

@@ -1,4 +1,5 @@
 // The end of the page: the way into the demo, and the footer.
+import { recorded } from '../../lib/recorded.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
 import { Logo } from '../../ui/Logo.tsx'
 import { TwoTone } from '../../ui/TwoTone.tsx'
@@ -11,7 +12,7 @@ export function Closing() {
           <TwoTone first="Five jobs, 63 resumes." second="Read one and decide." />
           <div>
             <ButtonLink to="/login">Open the demo</ButtonLink>
-            <p className="mt-3 text-small text-muted">No sign-up. Every person and company in it is invented.</p>
+            <p className="mt-3 max-w-[44ch] text-small text-muted">No sign-up. Every person and company in it is invented.{recorded && ' This public site has no server: it shows what the real backend answered.'}</p>
           </div>
         </div>
         <div className="mt-18 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-line pt-6 text-small text-muted lg:mt-28">

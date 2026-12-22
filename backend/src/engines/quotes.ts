@@ -1,5 +1,5 @@
 // The rule the project stands on: a quote counts only if it is in the resume, word for word.
-import { union } from '../../../shared/sanitize.ts'
+import { union } from '../../../shared/pixels.ts'
 import type { Answer, Criterion, Line, Question, Result, Word } from '../../../shared/types.ts'
 
 const MAX_QUESTIONS = 3

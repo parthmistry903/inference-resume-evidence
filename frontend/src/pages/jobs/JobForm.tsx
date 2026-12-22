@@ -1,6 +1,7 @@
 // Creates a job, or edits one: its text and its rubric of 4 to 8 criteria.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { wordingOf } from '../../../../shared/rules.ts'
 import type { Criterion, JobInput } from '../../../../shared/types.ts'
 import { saveJob, type JobRow } from '../../lib/api.ts'
 import { count } from '../../lib/format.ts'
@@ -11,7 +12,6 @@ import { WeightPicker } from '../../ui/Weight.tsx'
 const MIN = 4
 const MAX = 8
 const newCriterion = (): Criterion => ({ id: crypto.randomUUID(), label: '', description: '', weight: 3, required: false })
-const wording = (criteria: Criterion[]) => JSON.stringify(criteria.map(({ id, label, description }) => [id, label.trim(), description.trim()]).sort())
 
 const field = 'mt-1.5 block w-full rounded-control border border-line bg-surface px-3 py-2.5 hover:border-muted'
 
@@ -108,7 +108,7 @@ function Effect({ job, criteria }: { job: JobRow; criteria: Criterion[] }) {
   const waiting = count(job.applications.READY ?? 0, 'waiting resume')
   return (
     <p role="status" className="rounded-panel bg-film-soft p-4">
-      {wording(old) === wording(criteria) ? `Saving recalculates the coverage of ${waiting}.` : `The criteria changed, so saving reads ${waiting} again.`} Resumes with a decision stay as they are.
+      {wordingOf(old) === wordingOf(criteria) ? `Saving recalculates the coverage of ${waiting}.` : `The criteria changed, so saving reads ${waiting} again.`} Resumes with a decision stay as they are.
     </p>
   )
 }

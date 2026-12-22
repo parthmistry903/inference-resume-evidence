@@ -6,19 +6,16 @@ import { jest } from '@jest/globals'
 import { GetQueueAttributesCommand } from '@aws-sdk/client-sqs'
 import type { Application, Job } from '../../shared/types.ts'
 import { app, setUp } from '../src/api.ts'
-import { stopOcr } from '../src/engines/ocr.ts'
+import { stopReading } from '../src/engines/thread.ts'
 import { parseResume } from '../src/parser.ts'
-import { makeResume, planClean } from '../src/seed/resumes.ts'
 import { applications, mongo, vaultMongo } from '../src/services/db.ts'
 import { auth, firestore } from '../src/services/firebase.ts'
 import { handleNext, sqs, urlOf, type Queue } from '../src/services/queue.ts'
 import { deleteFiles, savePdf } from '../src/services/storage.ts'
 import { extractResume } from '../src/worker.ts'
+import { PDF } from './resume.ts'
 
-// A complete invented resume, and the answers that belong to it
-const first = await makeResume(planClean('tests', 1)[0]!)
-export const PDF = Buffer.from(first.pdf)
-export const PERSON = first.key.contact
+export { PDF, PERSON } from './resume.ts'
 
 let server: Server
 let address: string
@@ -35,7 +32,7 @@ export async function stopApi() {
   server.close()
   // Some of these files are 10 MB.
   for (const { _id } of await applications.find().toArray()) await deleteFiles(_id)
-  await stopOcr()
+  await stopReading()
   await mongo.db().dropDatabase()
   await vaultMongo!.db().dropDatabase()
   await mongo.close()

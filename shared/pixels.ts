@@ -7,6 +7,14 @@ type Box = Word['box']
 
 export const MIN_CONTRAST = 15 // distance between two colours that a person can just tell apart
 
+// The smallest box around both
+export const union = (a: Box, b: Box): Box => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+]
+
 // The pixels where the word should be, or undefined when the middle of the word is off the page
 export function areaOf([x0, y0, x1, y1]: Box, image: mupdf.Pixmap, scale: number): Box | undefined {
   const [left, top, right, bottom] = image.getBounds() as Box
