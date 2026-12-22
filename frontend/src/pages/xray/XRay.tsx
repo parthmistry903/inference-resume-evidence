@@ -94,6 +94,7 @@ function Result({ pages, onAgain }: { pages: Page[]; onAgain: () => void }) {
   const total = pages.reduce((sum, { width, height }) => sum + (height * pages[0]!.width) / width, 0)
   const { scan, moveTo } = useScan(total, { duration: 1.6, delay: 0.3 })
   const images = useMemo(() => pages.map(({ png }) => URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }))), [pages])
+  useEffect(() => () => images.forEach((url) => URL.revokeObjectURL(url)), [images]) // gives the memory back
   const findings = pages.flatMap((page) => page.findings)
   const hidden = findings.reduce((sum, { wordCount }) => sum + wordCount, 0)
   const visible = pages.flatMap(({ lines }) => lines).reduce((sum, { words }) => sum + words.length, 0)
