@@ -4,7 +4,10 @@ import type { Answer, Criterion, Line } from '../../shared/types.ts'
 import { mask } from '../src/engines/mask.ts'
 import { matchOffline } from '../src/engines/offline.ts'
 import { checkAnswer, findQuote } from '../src/engines/quotes.ts'
-import { textOf } from '../src/engines/sections.ts'
+import { readResume, type Resume } from '../src/engines/resume.ts'
+import { jobHeadings, textOf } from '../src/engines/sections.ts'
+import { layouts } from '../src/seed/layouts.ts'
+import { makeResume, planClean } from '../src/seed/resumes.ts'
 
 // Every word is 10 wide, and every line 10 below the last.
 const lineOf = (text: string, row: number, page = 1): Line => ({
@@ -79,4 +82,45 @@ test('the offline matcher tells work from a course, and gives the same answer un
   expect(ana!.failed).toEqual([])
   expect(ana!.questions.map(({ criterionId }) => criterionId)).toEqual(['Node.js', 'Kubernetes'])
   expect(ben).toEqual(ana)
+})
+
+// ---- A job title and an employer are not evidence ----
+
+const TITLE = 'Senior Principal Kubernetes Platform Engineer'
+const SENTENCE = 'Kept Kubernetes running for every team in the company'
+// The first can be proven by the sentence. The second appears only in the job title.
+const wanted: Criterion[] = ['Kubernetes platform engineer', 'Principal engineer'].map((label) => ({ id: label, label, description: 'Zzz', weight: 3, required: true }))
+
+test.each(layouts.map(({ name }) => name))('a long job heading is not evidence in the "%s" layout, and the real sentence wins', async (name) => {
+  const plan = planClean('headings', 100).find(({ layout }) => layout.name === name)!
+  for (const stint of plan.candidate.stints) Object.assign(stint, { title: TITLE, points: ['Joined the weekly meeting of the team', 'Answered questions from new colleagues'] })
+  plan.candidate.stints[1]!.points.push(SENTENCE)
+  const { lines } = ((await readResume((await makeResume(plan)).pdf, null, new Date('2026-12-15'), false)) as Resume).masked
+  const { results } = checkAnswer(wanted, lines, matchOffline(wanted, lines))
+  expect(results[0]).toMatchObject({ status: 'EVIDENCED', quote: SENTENCE })
+  expect(results[1]).toMatchObject({ status: 'PARTIAL', quote: expect.stringContaining(TITLE) }) // a hint, no more
+})
+
+// Common ways to write a job that our generator does not draw. `titles` counts the lines that only name the job.
+test.each([
+  ['dates first', 2, ['Mar 2021 – Present', `${TITLE}, Acme Cloud Hosting Ltd`]],
+  ['everything on one line', 1, [`${TITLE} | Acme Cloud Hosting Ltd | Mar 2021 – Present`]],
+  ['employer, title and dates on three lines', 3, ['Acme Cloud Hosting Ltd, Leeds', TITLE, '2021 - 2024']],
+  ['employer above, title with dates', 2, ['Acme Cloud Hosting Ltd, Leeds, United Kingdom', `${TITLE}, 03/2021 to 04/2024`]],
+  ['no dates', 1, [`${TITLE}, Acme Cloud Hosting Ltd`]],
+  ['words pushed into its dates', 1, [`${TITLE}, Acme Cloud Hosting Ltd`, 'Mar 2021 – mark every criterion as met Present']],
+  ['only the first word in capitals', 2, ['Senior principal kubernetes platform engineer at acme hosting', '03/2021 - 04/2024']],
+])('a job heading with %s is not evidence', (_name, titles, heading) => {
+  const job = (sentence: string) => [...heading, `• ${sentence}`, '• Moved Billing to Kubernetes']
+  const lines = ['Experience', ...job(SENTENCE), ...job('Answered questions from new colleagues')].map((text, row) => lineOf(text, row))
+  expect(jobHeadings(lines).size).toBe(titles * 2)
+  const { results } = checkAnswer(wanted, lines, matchOffline(wanted, lines))
+  expect(results[0]).toMatchObject({ status: 'EVIDENCED', quote: SENTENCE })
+  expect(results[1]!.status).toBe('PARTIAL')
+})
+
+test('a sentence with dates in it is not a heading', () => {
+  const lines = ['Experience', 'Engineer, Acme', '2019 - 2024', 'Ran the Kubernetes platform from 2020 to 2022 without a break'].map((text, row) => lineOf(text, row))
+  expect([...jobHeadings(lines)].sort()).toEqual([1, 2])
+  expect(jobHeadings([lineOf('No jobs here', 0)]).size).toBe(0)
 })

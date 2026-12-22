@@ -1,7 +1,7 @@
 // Turns what was found in a resume into signals, and the signals into a band for the recruiter.
 import type { Application, Line, Signal } from '../../../shared/types.ts'
 import type { Finding } from '../../../shared/sanitize.ts'
-import { sectionsOf, textOf } from './sections.ts'
+import { PERIOD, sectionsOf, textOf } from './sections.ts'
 
 const MIN_HIDDEN_WORDS = 3
 const MAX_HANDOVER_MONTHS = 2
@@ -32,9 +32,6 @@ export function bandOf(signals: Signal[]): NonNullable<Application['band']> {
 
 // ---- Overlapping jobs ----
 
-const MONTH = String.raw`(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+|(0?[1-9]|1[0-2])\s*[/.-]\s*)?`
-const DATE = String.raw`${MONTH}((?:19|20)\d\d)`
-const PERIOD = new RegExp(String.raw`\b${DATE}\s*(?:-|–|—|to|until)\s*(?:${DATE}|(present|now|today|current|ongoing))`, 'i')
 const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const NOT_FULL_TIME = /\b(part[- ]?time|freelance|contract(or)?|intern(ship)?|volunteer|consult(ant|ing)|advis(o|e)r|self[- ]employed|side project)\b/i
 

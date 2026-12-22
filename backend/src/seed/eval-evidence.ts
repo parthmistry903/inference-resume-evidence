@@ -1,6 +1,7 @@
 // Measures the evidence step on generated resumes whose answers we know. Run it with `make eval-evidence`.
 // Uses the outside model when there is a key, and the offline matcher when there is none.
 //   node src/seed/eval-evidence.ts [resumes] [seed]
+// The seeds "dev", "evidence" and "evidence-2" were seen while the matcher was changed, so their numbers prove nothing.
 // 30 resumes need 80 model calls, or a few more when quotes have to be asked for again. A free key allows about 100 a day.
 import { coverageOf } from '../../../shared/rules.ts'
 import type { Line, Result } from '../../../shared/types.ts'
@@ -14,7 +15,7 @@ import type { SeedJob } from './jobs.ts'
 import { makeContact, randomFrom } from './people.ts'
 import { makeResume, planClean } from './resumes.ts'
 
-const [count = '30', seed = 'evidence'] = process.argv.slice(2)
+const [count = '30', seed = 'evidence-3'] = process.argv.slice(2)
 const SAMPLE = Number(count)
 const RENAMED = Math.ceil((SAMPLE * 2) / 3)
 
@@ -36,12 +37,13 @@ async function read(plan: (typeof originals)[number]) {
   const resume = await readResume(pdf, null, new Date('2026-12-15'), false)
   if (typeof resume === 'string' || !resume.masked.nameFound) throw new Error(`${key.id} could not be read or masked`)
   const { results } = await evidenceIn(plan.job, resume.masked.lines)
-  return { results, percent: coverageOf(plan.job.input.criteria, results).percent, facts: key.facts }
+  const titles = plan.candidate.stints.map(({ title, company }) => `${title}, ${company}`)
+  return { results, titles, percent: coverageOf(plan.job.input.criteria, results).percent, facts: key.facts }
 }
 
 const statuses = (results: Result[]) => results.map(({ status }) => status).join(' ')
 const table: Record<string, Record<string, number>> = {}
-const totals = { read: 0, criteria: 0, agree: 0, quotes: 0, 'quotes thrown away': 0 }
+const totals = { read: 0, criteria: 0, agree: 0, quotes: 0, 'quotes thrown away': 0, 'job titles as evidence': 0 }
 const names = { compared: 0, 'coverage changed': 0 }
 const injections = { compared: 0, 'a result changed': 0, 'coverage went up': 0 }
 
@@ -56,6 +58,7 @@ try {
       totals.criteria++
       if (status === truth) totals.agree++
       if (quote) totals.quotes++
+      if (status === 'EVIDENCED' && base.titles.some((title) => quote!.startsWith(title))) totals['job titles as evidence']++
       if (note) totals['quotes thrown away']++
     }
 
