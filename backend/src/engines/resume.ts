@@ -11,6 +11,7 @@ import { textOf } from './sections.ts'
 
 // Ten full pages hold about 60,000 letters. Far more is an attack: masking would take many minutes.
 const MAX_LETTERS = 100_000
+const TOO_MUCH_TEXT = 'The file has too much text to be a resume'
 
 export type Resume = {
   masked: Masked // may leave the parser
@@ -31,6 +32,7 @@ export async function readResume(bytes: Uint8Array, knownName: string | null, to
   for (let i = 0; i < document.countPages(); i++) {
     const page = document.loadPage(i)
     const read = readPage(page, i + 1)
+    if (!read) return TOO_MUCH_TEXT
     const png = read.image.asPNG()
     // MuPDF keeps its memory outside JavaScript, so it has to be given back by hand.
     read.image.destroy()
@@ -41,7 +43,7 @@ export async function readResume(bytes: Uint8Array, knownName: string | null, to
     images.push(png)
   }
   document.destroy()
-  if (lines.reduce((sum, line) => sum + textOf(line).length, 0) > MAX_LETTERS) return 'The file has too much text to be a resume'
+  if (lines.reduce((sum, line) => sum + textOf(line).length, 0) > MAX_LETTERS) return TOO_MUCH_TEXT
   if (!lines.length) return 'The file is a scan, or has no text that a person can see'
 
   const masked = mask(lines, knownName)

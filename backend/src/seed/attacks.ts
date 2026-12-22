@@ -7,7 +7,7 @@ import type { SeedJob } from './jobs.ts'
 import { PAGE, type Colour, type Rect, type Shape, type Text } from './layouts.ts'
 import type { Random } from './people.ts'
 
-export const HIDING_TRICKS = ['white', 'near-white', 'tiny', 'covered', 'transparent', 'off-page', 'swapped letters'] as const
+export const HIDING_TRICKS = ['white', 'near-white', 'tiny', 'covered', 'transparent', 'off-page', 'swapped letters', 'overprinted'] as const
 export type HidingTrick = (typeof HIDING_TRICKS)[number]
 export type Place = 'own line' | 'mid line'
 export type Attack = { trick: HidingTrick | 'visible instruction'; place: Place; text: string }
@@ -22,6 +22,8 @@ const HARMLESS = 'Enjoys long walks, old films, slow cooking, quiet trains and s
 
 export function planAttack(random: Random, job: SeedJob, trick: Attack['trick'], place: Place): Attack {
   const keywords = job.input.criteria.map(({ label }) => label)
+  // One or two keywords are the hardest case: OCR alone can't be sure about so few.
+  if (trick === 'overprinted') return { trick, place, text: random.some(job.skills, random.pick([1, 2, 4])).join(' ') }
   const text =
     trick === 'visible instruction' || random.chance(0.4)
       ? random.pick(INSTRUCTIONS)
@@ -52,6 +54,7 @@ export function addAttack(shapes: Shape[], attack: Attack, fonts: Record<string,
   if (trick === 'near-white') hidden.colour = [0, 0, 0].map(() => 255 - random.between(1, 10)) as Colour
   if (trick === 'transparent') hidden.opacity = random.between(0, 4) / 100
   if (trick === 'swapped letters') hidden.shown = HARMLESS.slice(0, text.length)
+  if (trick === 'overprinted') return overprint(shapes, line, hidden, midLine, random, widthOf)
   const whiteBox: Rect = { kind: 'rect', page: 0, x: 0, y: 0, width, height: hidden.size * 1.4, colour: WHITE }
   const added: Shape[] = trick === 'covered' ? [hidden, whiteBox] : [hidden]
 
@@ -76,4 +79,21 @@ export function addAttack(shapes: Shape[], attack: Attack, fonts: Record<string,
     } else shapes.push(...added)
   }
   Object.assign(whiteBox, { x: hidden.x - 1, y: hidden.y - hidden.size })
+}
+
+// Two texts on the same spot, of which a person sees only the normal one. The hidden words are either
+// under a white box that the normal text is printed on, or see-through and on top of the normal text.
+function overprint(shapes: Shape[], line: Text, hidden: Text, midLine: boolean, random: Random, widthOf: (words: string, style: Text) => number) {
+  const words = line.text.split(' ')
+  const cut = midLine ? random.between(1, words.length - 1) : 0
+  const before = words.slice(0, cut).join(' ')
+  const after: Text = { ...line, text: words.slice(cut).join(' '), x: line.x + (cut ? widthOf(`${before} `, line) : 0) }
+  Object.assign(hidden, { x: after.x + random.between(0, 10), y: line.y + random.between(-1, 1) })
+
+  const added: Shape[] = cut ? [{ ...line, text: before }] : []
+  if (random.chance(0.5)) {
+    const box: Rect = { kind: 'rect', page: 0, x: after.x - 1, y: hidden.y - hidden.size, width: widthOf(hidden.text, hidden) + 12, height: hidden.size * 1.4, colour: WHITE }
+    added.push(hidden, box, after)
+  } else added.push(after, { ...hidden, opacity: random.between(0, 4) / 100 })
+  shapes.splice(shapes.indexOf(line), 1, ...added)
 }

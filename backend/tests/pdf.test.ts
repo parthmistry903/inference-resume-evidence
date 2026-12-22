@@ -36,6 +36,13 @@ test('a file stuffed with text is refused, because masking it would take minutes
   expect(await read(await document.save())).toBe('The file has too much text to be a resume')
 })
 
+test('a page covered many times over by giant letters is refused quickly', async () => {
+  const document = await PDFDocument.create()
+  const page = document.addPage()
+  for (let i = 0; i < 200; i++) page.drawText(String.fromCharCode(65 + (i % 26)), { x: (i % 2) * 250, y: 150, size: 600 })
+  expect(await read(await document.save())).toBe('The file has too much text to be a resume')
+})
+
 test('damaged, locked and scanned files are explained', async () => {
   expect(await read(Buffer.from('%PDF-1.7 and then nothing'))).toBe('The file is damaged and cannot be opened')
   expect(await read(await pagesWith(1, ''))).toMatch('The file is a scan')
@@ -67,8 +74,8 @@ test('the answer key says what the sentences prove', () => {
 })
 
 test('a set of attacks holds every trick in both places, copies and overlaps', () => {
-  const attacks = planAttacks('test', 20, planClean('test', 50))
-  expect(new Set(attacks.filter(({ attack }) => attack).map(({ attack }) => `${attack!.trick}/${attack!.place}`)).size).toBe(16)
+  const attacks = planAttacks('test', 22, planClean('test', 50))
+  expect(new Set(attacks.filter(({ attack }) => attack).map(({ attack }) => `${attack!.trick}/${attack!.place}`)).size).toBe(18)
   expect(attacks.filter(({ copyOf }) => copyOf)).toHaveLength(3)
   expect(attacks.filter(({ overlap }) => overlap)).toHaveLength(1)
 })

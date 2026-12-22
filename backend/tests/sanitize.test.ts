@@ -1,6 +1,7 @@
 // Hidden text: every reason with a word it must catch, and a similar word it must leave alone.
 import { afterAll, expect, test } from '@jest/globals'
-import { rgb, type PDFPage } from 'pdf-lib'
+import { clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb, setTextRenderingMode, TextRenderingMode, type PDFPage } from 'pdf-lib'
+import * as mupdf from 'mupdf'
 import type { Line, Word } from '../../shared/types.ts'
 import { removeMismatches, stopOcr } from '../src/engines/ocr.ts'
 import { readResume } from '../src/engines/resume.ts'
@@ -12,13 +13,13 @@ afterAll(stopOcr)
 const { fonts } = await newDocument(['Helvetica'])
 
 // Draws one page, reads it the way the parser does, and returns what was kept and what was found.
-async function read(draw: (page: PDFPage) => void, useOcr = false) {
+async function read(draw: (page: PDFPage) => void | Promise<void>, useOcr = false) {
   const { document, fonts: own } = await newDocument(['Helvetica'])
   const page = document.addPage([600, 800])
   page.setFont(own.Helvetica!)
   page.setFontSize(12)
   page.drawText('Visible', { x: 50, y: 700 }) // so the page is never empty
-  draw(page)
+  await draw(page)
   const resume = await readResume(await document.save(), null, new Date(), useOcr)
   if (typeof resume === 'string') throw new Error(resume)
   return { text: resume.lines.map(textOf).join('\n'), found: resume.findings.map(({ reason, text }) => `${reason}: ${text}`) }
@@ -70,6 +71,86 @@ test('LOW_INK: only a sliver of the word can be seen', async () => {
   }
   expect((await read(allButTheEdge)).found).toEqual(['LOW_INK: secretly'])
   expect((await read((page) => page.drawText('. -', { ...at, size: 6 }))).found).toEqual([])
+})
+
+const normal = 'Mentored two junior engineers and ran weekly planning'
+
+test.each(['golang', 'kubernetes golang', 'kubernetes golang terraform helm'])('OVERPRINTED: "%s" is covered, and normal text is printed over it', async (secret) => {
+  const overprinted = (page: PDFPage) => {
+    page.drawText(secret, at)
+    page.drawRectangle({ x: 48, y: 595, width: 300, height: 16, color: white })
+    page.drawText(normal, at)
+  }
+  expect(await read(overprinted)).toEqual({ text: `Visible\n${normal}`, found: [`OVERPRINTED: ${secret}`] })
+})
+
+test('OVERPRINTED: the honest text stays when the hidden words are drawn last', async () => {
+  const drawnLast: Record<string, (page: PDFPage) => void> = {
+    'see-through': (page) => page.drawText('kubernetes golang', { ...at, opacity: 0.02 }),
+    'invisible mode': (page) => {
+      page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible))
+      page.drawText('kubernetes golang', at)
+      page.pushOperators(popGraphicsState())
+    },
+    'cut away by a clip path': (page) => {
+      page.pushOperators(pushGraphicsState(), rectangle(0, 0, 5, 5), clip(), endPath())
+      page.drawText('kubernetes golang', at)
+      page.pushOperators(popGraphicsState())
+    },
+  }
+  for (const [name, hide] of Object.entries(drawnLast)) {
+    const result = await read((page) => {
+      page.drawText(normal, at)
+      hide(page)
+    })
+    expect({ name, ...result }).toEqual({ name, text: `Visible\n${normal}`, found: ['OVERPRINTED: kubernetes golang'] })
+  }
+})
+
+test('OVERPRINTED: a hidden word that sticks out from under the visible text', async () => {
+  const overprinted = (page: PDFPage) => {
+    page.drawText('kubernetes', at)
+    page.drawRectangle({ x: 48, y: 595, width: 300, height: 16, color: white })
+    page.drawText('I am', at) // ends before the middle of the hidden word
+  }
+  expect((await read(overprinted)).found).toEqual(['OVERPRINTED: kubernetes'])
+})
+
+test('normal ways to print text close together or twice are left alone', async () => {
+  const pages: Record<string, (page: PDFPage) => void> = {
+    'fake bold': (page) => [0, 0.4].forEach((shift) => page.drawText('Senior Engineer', { x: 50 + shift, y: 600 })),
+    'tight lines': (page) => [0, 9, 18].forEach((down) => page.drawText('Typography gjpqy ÀÉÎÕÜ', { x: 50, y: 600 - down })),
+    underline: (page) => {
+      page.drawText('Typography', at)
+      page.drawLine({ start: { x: 50, y: 598 }, end: { x: 112, y: 598 } })
+    },
+    'two colours in one word': (page) => {
+      page.drawText('Dev', { ...at, color: rgb(0.8, 0, 0) })
+      page.drawText('Ops', { x: 50 + width('Dev'), y: 600 })
+    },
+    'outlined letters': (page) => {
+      page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Outline))
+      page.drawText('Portfolio', { ...at, size: 30 })
+      page.pushOperators(popGraphicsState())
+    },
+    'pale and small': (page) => page.drawText('last updated in May', { ...at, size: 6, color: rgb(0.88, 0.88, 0.88) }),
+  }
+  for (const [name, draw] of Object.entries(pages)) expect({ name, found: (await read(draw)).found }).toEqual({ name, found: [] })
+})
+
+test('a scan with an invisible text layer keeps its text, although the letters are not the ones on the picture', async () => {
+  // The picture shows Times. The layer that makes it searchable is Helvetica, a little out of place.
+  const { document, fonts: own } = await newDocument(['Times-Roman'])
+  document.addPage([600, 800]).drawText('Certificate of good work', { x: 50, y: 600, size: 14, font: own['Times-Roman'] })
+  const picture = mupdf.Document.openDocument(await document.save()).loadPage(0).toPixmap(mupdf.Matrix.scale(2, 2), mupdf.ColorSpace.DeviceRGB)
+  const { text, found } = await read(async (page) => {
+    const png = await page.doc.embedPng(picture.asPNG())
+    page.drawImage(png, { x: 0, y: 0, width: 600, height: 800 })
+    page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible))
+    page.drawText('Certificate of good work', { x: 51, y: 601, size: 13 })
+    page.pushOperators(popGraphicsState())
+  })
+  expect({ text, found }).toEqual({ text: 'Certificate of good work', found: ['INVISIBLE: Visible'] }) // the picture covers the whole page
 })
 
 test('OFF_PAGE: beside, above or below the page', async () => {

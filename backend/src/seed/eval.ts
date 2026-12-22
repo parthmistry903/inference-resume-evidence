@@ -1,8 +1,9 @@
 // Measures the document engine on generated resumes whose answers we know. Run it with `make eval`.
-//   node src/seed/eval.ts rules         every check except OCR, on 1,000 clean and 300 attack PDFs
+//   node src/seed/eval.ts rules         every check except OCR, on 1,000 clean and 330 attack PDFs
 //   node src/seed/eval.ts ocr-clean     with OCR, on 100 clean PDFs. OCR takes about a second per page
-//   node src/seed/eval.ts ocr-attacks   with OCR, on the 60 PDFs with the two tricks that pixels alone can miss
-// A second argument changes the seed. "dev" was used while writing the engine, so its numbers prove nothing.
+//   node src/seed/eval.ts ocr-attacks   with OCR, on the 240 PDFs with hidden text
+// A second argument changes the seed. "dev", "dev2" and "evaluation" were seen while writing the engine,
+// so their numbers prove nothing.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { bandKeys, isCopy, minhash } from '../engines/minhash.ts'
 import { stopOcr } from '../engines/ocr.ts'
@@ -11,12 +12,12 @@ import { textOf } from '../engines/sections.ts'
 import { makeResume, planAttacks, planClean, type AnswerKey } from './resumes.ts'
 
 const CLEAN = 1000
-const ATTACKS = 300
+const ATTACKS = 330
 const OCR_CLEAN = 100
 const TODAY = new Date('2026-12-15')
 const MISSES = 'eval-misses' // look at these PDFs to see what went wrong
 
-const [part = 'rules', seed = 'evaluation'] = process.argv.slice(2)
+const [part = 'rules', seed = 'evaluation-2'] = process.argv.slice(2)
 const useOcr = part !== 'rules'
 
 type Checked = { key: AnswerKey; found: Resume; pdf: Uint8Array }
@@ -52,12 +53,16 @@ function scoreHidden(all: Checked[]) {
   }
 
   const table: Record<string, { files: number; 'all words removed': number; 'words hidden': number; 'words removed': number }> = {}
+  let lost = 0
   for (const file of all) {
     const { attack } = file.key
     if (!attack) continue
     const row = (table[`${attack.trick}, ${attack.place}`] ??= { files: 0, 'all words removed': 0, 'words hidden': 0, 'words removed': 0 })
     const expected = wordsOf(attack.text)
-    const removed = countShared(expected, wordsOf(file.found.findings.map((finding) => finding.text).join(' ')))
+    const flagged = wordsOf(file.found.findings.map((finding) => finding.text).join(' '))
+    const removed = countShared(expected, flagged)
+    lost += flagged.length - removed
+    if (flagged.length > removed) miss(file, 'normal words went with the hidden ones', file.found.findings)
     row.files++
     row['words hidden'] += expected.length
     row['words removed'] += removed
@@ -72,6 +77,7 @@ function scoreHidden(all: Checked[]) {
   if (hiding.length) {
     console.log('Hidden words removed:      ', percent(total('words removed'), total('words hidden')))
     console.log('Files with all removed:    ', percent(total('all words removed'), total('files')))
+    console.log('Normal words lost with them:', lost, 'words in all attack files')
   }
   if (!clean.length) return
   console.log('Normal words called hidden:', percent(wrongWords, words))
@@ -146,7 +152,7 @@ const attacks = planAttacks(seed, ATTACKS, clean)
 const parts: Record<string, typeof clean> = {
   rules: [...clean, ...attacks],
   'ocr-clean': clean.slice(0, OCR_CLEAN),
-  'ocr-attacks': attacks.filter(({ attack }) => attack?.trick === 'swapped letters' || attack?.trick === 'covered'),
+  'ocr-attacks': attacks.filter(({ attack }) => attack && attack.trick !== 'visible instruction'),
 }
 const plans = parts[part]
 if (!plans) throw new Error(`Choose one of: ${Object.keys(parts).join(', ')}`)

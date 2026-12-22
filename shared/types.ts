@@ -80,7 +80,7 @@ export const Hidden = z.strictObject({
   page: z.int(),
   box: Box,
   wordCount: z.int().min(1),
-  reason: z.enum(['TINY', 'LOW_CONTRAST', 'INVISIBLE', 'LOW_INK', 'OFF_PAGE', 'OCR_MISMATCH']),
+  reason: z.enum(['TINY', 'LOW_CONTRAST', 'INVISIBLE', 'LOW_INK', 'OFF_PAGE', 'OVERPRINTED', 'OCR_MISMATCH']),
 })
 export type Hidden = z.infer<typeof Hidden>
 

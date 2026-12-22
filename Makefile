@@ -22,7 +22,7 @@ test:
 	npm run lint
 	npm test
 
-# Measure the document engine on 1,300 generated resumes. Takes about 4 minutes and needs no Docker
+# Measure the document engine on 1,330 generated resumes. Takes about 7 minutes and needs no Docker
 eval:
 	cd backend && node src/seed/eval.ts rules
 	cd backend && node src/seed/eval.ts ocr-clean

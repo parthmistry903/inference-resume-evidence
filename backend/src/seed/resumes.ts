@@ -48,23 +48,25 @@ export function planClean(seed: string, count: number): Plan[] {
 }
 
 export function planAttacks(seed: string, count: number, clean: Plan[]): Plan[] {
-  // 7 hiding tricks + visible instructions, each in 2 places, then copies and overlapping jobs: 20 kinds in all.
+  // 8 hiding tricks + visible instructions, each in 2 places, then 3 copies and 1 with overlapping jobs: 22 in a round.
   const places: Place[] = ['own line', 'mid line']
   const kinds = [...HIDING_TRICKS, 'visible instruction' as const].flatMap((trick) => places.map((place) => ({ trick, place })))
   return Array.from({ length: count }, (_, i) => {
     const id = `attack-${i}`
     const random = randomFrom(`${seed}/${id}`)
     const layout = random.pick(layouts)
-    const kind = i % 20
-    if (kind >= 16 && kind < 19) {
+    const turn = i % (kinds.length + 4)
+    const kind = kinds[turn]
+    const overlap = turn === kinds.length + 3
+    if (!kind && !overlap) {
       const original = clean[random.between(0, clean.length - 1)]!
       return { ...original, id, random, layout: random.chance(0.5) ? layout : original.layout, candidate: copyUnderNewName(random, original, i), nameShown: true, copyOf: original.id }
     }
     const job = seedJobs[random.between(0, seedJobs.length - 1)]!
     const candidate = makeCandidate(random, job, clean.length + i)
-    if (kind === 19) addOverlap(random, candidate, null)
-    const attack = kinds[kind] && planAttack(random, job, kinds[kind].trick, kinds[kind].place)
-    return { id, job, candidate, layout, random, attack, overlap: kind === 19 }
+    if (overlap) addOverlap(random, candidate, null)
+    const attack = kind && planAttack(random, job, kind.trick, kind.place)
+    return { id, job, candidate, layout, random, attack, overlap }
   })
 }
 
