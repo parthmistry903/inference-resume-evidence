@@ -1,7 +1,7 @@
 // Only on the public site: change a record behind the program's back, the way somebody inside the database could.
 // The real API has no such route.
 import { useMutation } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { LedgerRecord } from '../../../../shared/types.ts'
 import { api } from '../../lib/api.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -11,9 +11,18 @@ const sameKind = (text: string, old: Value): Value => (typeof old === 'number' ?
 
 export function Tamper({ record: { seq, at, data }, changed, onDone }: { record: LedgerRecord; changed: boolean; onDone: () => void }) {
   const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const justChanged = useRef(false)
+  // Closing the form moves everything on a phone, so the focus brings the changed record back into view.
+  useEffect(() => {
+    if (changed && justChanged.current) button.current?.focus()
+    justChanged.current = false
+  }, [changed])
+
   const change = useMutation({
     mutationFn: (record?: Pick<LedgerRecord, 'at' | 'data'>) => api(record ? 'PUT' : 'DELETE', `/ledger/${seq}`, record),
     onSuccess: () => {
+      justChanged.current = true
       setOpen(false)
       onDone()
     },
@@ -29,15 +38,9 @@ export function Tamper({ record: { seq, at, data }, changed, onDone }: { record:
   if (!open) {
     return (
       <div className="mt-4">
-        {changed ? (
-          <Button look="outline" onClick={() => change.mutate(undefined)}>
-            Put it back
-          </Button>
-        ) : (
-          <Button look="outline" onClick={() => setOpen(true)}>
-            Change this record
-          </Button>
-        )}
+        <Button ref={button} look="outline" onClick={() => (changed ? change.mutate(undefined) : setOpen(true))}>
+          {changed ? 'Put it back' : 'Change this record'}
+        </Button>
       </div>
     )
   }

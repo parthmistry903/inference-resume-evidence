@@ -35,8 +35,7 @@ export function Ledger() {
   const records = data.pages.flatMap((page) => page.records)
   const { total } = data.pages[0]!
   const newest = records[0]?.seq ?? 0
-  const bad = new Set(verify.data?.problems.map(({ seq }) => seq))
-  const changed = new Set(verify.data?.problems.filter(({ problem }) => problem === 'CHANGED').map(({ seq }) => seq))
+  const problems = Map.groupBy(verify.data?.problems ?? [], ({ seq }) => seq)
   const onTampered = async () => {
     await queries.invalidateQueries({ queryKey: ['ledger'] })
     verify.mutate()
@@ -55,7 +54,7 @@ export function Ledger() {
         <div className="flex flex-col-reverse justify-between gap-6 lg:flex-col">
           <Blocks
             label="One square per record, newest first"
-            colours={Array.from({ length: Math.min(total, MOST_SQUARES) }, (_, i) => (!verify.data ? 'bg-line' : bad.has(newest - i) ? 'bg-hidden' : 'bg-found'))}
+            colours={Array.from({ length: Math.min(total, MOST_SQUARES) }, (_, i) => (!verify.data ? 'bg-line' : problems.has(newest - i) ? 'bg-hidden' : 'bg-found'))}
           />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div role="status" className="max-w-[46ch]">
@@ -73,8 +72,8 @@ export function Ledger() {
         {records.length ? (
           <ol className="border-t border-line">
             {records.map((record) => (
-              <Record key={record.seq} record={record} bad={bad.has(record.seq)}>
-                {recorded && <Tamper key={record.at + JSON.stringify(record.data)} record={record} changed={changed.has(record.seq)} onDone={() => void onTampered()} />}
+              <Record key={record.seq} record={record} problems={problems.get(record.seq) ?? []}>
+                {recorded && <Tamper record={record} changed={problems.get(record.seq)?.some(({ problem }) => problem === 'CHANGED') ?? false} onDone={() => void onTampered()} />}
               </Record>
             ))}
           </ol>
@@ -109,7 +108,8 @@ function Answer({ verdict: { ok, checked, problems } }: { verdict: Verdict }) {
   )
 }
 
-function Record({ record, bad, children }: { record: LedgerRecord; bad: boolean; children?: ReactNode }) {
+function Record({ record, problems, children }: { record: LedgerRecord; problems: Finding[]; children?: ReactNode }) {
+  const bad = problems.length > 0
   const { seq, event, applicationId, at, data, prevHash, hash, signature } = record
   const facts: [string, string][] = [...Object.entries(data).map(([name, value]): [string, string] => [name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`), String(value)]), ['previous hash', prevHash], ['hash', hash], ['signature', signature]]
   return (
@@ -127,6 +127,7 @@ function Record({ record, bad, children }: { record: LedgerRecord; bad: boolean;
           <PlusMinus />
         </summary>
         <div className="pt-1 pb-5 md:pl-16">
+          {bad && <p className="mb-4 w-fit rounded-control bg-hidden-soft px-3 py-2 text-small text-hidden">This record {problems.map(({ problem }) => findings[problem]).join(', and ')}.</p>}
           <dl className="grid gap-x-6 gap-y-1.5 text-small md:grid-cols-[9rem_1fr]">
             {facts.map(([name, value]) => (
               <div key={name} className="contents">

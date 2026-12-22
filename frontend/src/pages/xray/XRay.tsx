@@ -78,7 +78,7 @@ export function XRay() {
             <Button look="outline" onClick={() => void readSample()}>
               Use our sample
             </Button>
-            <p className="text-small text-muted">An invented resume with a line in it that you can’t see.</p>
+            <p className="text-small text-muted">An invented resume with three lines in it that you can’t see.</p>
           </div>
         </div>
       )}

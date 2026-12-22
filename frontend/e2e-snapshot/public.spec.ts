@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { coverageOf } from '../../shared/rules.ts'
-import { expect, test as base } from '../e2e/helpers.ts'
+import { expect, scan, test as base } from '../e2e/helpers.ts'
 import type { Recording } from '../src/lib/snapshot/server.ts'
 
 const recording = JSON.parse(readFileSync('public/snapshot/data.json', 'utf8')) as Recording
@@ -43,7 +43,7 @@ test('one click leads from the first page into the app, and the first page loads
   await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible()
   await expect(page.getByText('Its keyword matcher found the quotes, not an AI model.')).toBeVisible()
   const ready = recording.applications.filter(({ status }) => status === 'READY').length
-  await expect(page.getByText(`One square per waiting resume`).or(page.locator('section').first())).toContainText(String(ready))
+  await expect(page.locator('main section').first()).toContainText(String(ready))
 })
 
 test('new weights change the coverage by the rules of the backend, and decided resumes keep theirs', async ({ page }) => {
@@ -136,6 +136,9 @@ test('a secret change in the ledger is found, and putting it back repairs the ch
   await expect(page.getByText(`Record ${seq} was changed after it was written`)).toBeVisible()
   await expect(page.getByText(`Record ${seq} has a signature that is not ours`)).toBeVisible()
   await expect(page.getByText(`Record ${seq + 1} no longer fits the record before it`)).toBeVisible()
+  await expect(record).toContainText('This record was changed after it was written, and has a signature that is not ours.')
+  await expect(record.getByRole('button', { name: 'Put it back' })).toBeFocused()
+  await scan(page, 'a ledger with a changed record')
   await record.getByRole('button', { name: 'Put it back' }).click()
   await expect(page.getByText('All signed and all in the chain.')).toBeVisible()
 })
