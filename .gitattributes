@@ -1,0 +1,2 @@
+# Windows would otherwise turn line endings into CRLF, which breaks files that run inside Linux containers
+* text=auto eol=lf

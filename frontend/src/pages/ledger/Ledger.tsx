@@ -127,7 +127,6 @@ function Record({ record, problems, children }: { record: LedgerRecord; problems
           <PlusMinus />
         </summary>
         <div className="pt-1 pb-5 md:pl-16">
-          {bad && <p className="mb-4 w-fit rounded-control bg-hidden-soft px-3 py-2 text-small text-hidden">This record {problems.map(({ problem }) => findings[problem]).join(', and ')}.</p>}
           <dl className="grid gap-x-6 gap-y-1.5 text-small md:grid-cols-[9rem_1fr]">
             {facts.map(([name, value]) => (
               <div key={name} className="contents">
@@ -139,6 +138,7 @@ function Record({ record, problems, children }: { record: LedgerRecord; problems
           <Link to={`/app/applications/${applicationId}`} className="label mt-4 inline-block hover:text-film">
             Open the resume
           </Link>
+          {bad && <p className="mt-4 w-fit rounded-control bg-hidden-soft px-3 py-2 text-small text-hidden">This record {problems.map(({ problem }) => findings[problem]).join(', and ')}.</p>}
           {children}
         </div>
       </details>
