@@ -2,7 +2,7 @@
 import { Label } from '../../ui/Label.tsx'
 import { Rise } from '../../ui/Rise.tsx'
 import { TwoTone } from '../../ui/TwoTone.tsx'
-import { Film, Paper } from './Sample.tsx'
+import { SampleFilm, SamplePaper } from './Sample.tsx'
 
 const corner = '14 8 312 104'
 
@@ -15,14 +15,14 @@ export function TwoReaders() {
       </Rise>
       <Rise delay={0.04} className="mt-10 grid overflow-hidden rounded-panel border border-line md:grid-cols-2 lg:mt-14">
         <figure className="flex flex-col">
-          <Paper crop={corner} className="w-full" />
+          <SamplePaper crop={corner} className="w-full" />
           <figcaption className="flex-1 bg-surface p-5 md:p-7">
             <h3 className="text-panel">What you see</h3>
             <p className="mt-2 max-w-[46ch] text-muted">A name, a role, and an empty strip under them.</p>
           </figcaption>
         </figure>
         <figure data-tone="dark" className="flex flex-col">
-          <Film crop={corner} className="w-full" />
+          <SampleFilm crop={corner} className="w-full" />
           <figcaption className="flex-1 bg-surface p-5 md:p-7">
             <h3 className="text-panel">What software reads</h3>
             <p className="mt-2 max-w-[46ch] text-muted">

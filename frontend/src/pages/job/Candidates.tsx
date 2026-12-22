@@ -1,11 +1,12 @@
 // Everybody who applied, in order of arrival. The filters live in the address, so a view can be shared or reloaded.
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useCandidates, type Candidate, type JobDetail } from '../../lib/api.ts'
 import { count, when } from '../../lib/format.ts'
 import { BandChip } from '../../ui/BandChip.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Panel } from '../../ui/Panel.tsx'
+import { Segments } from '../../ui/Segments.tsx'
 import { Empty, Loading, Problem } from '../../ui/States.tsx'
 import { CoverageDots } from './CoverageDots.tsx'
 
@@ -34,19 +35,7 @@ export function Candidates({ job }: { job: JobDetail }) {
   return (
     <Panel title="Candidates" side={data && <span className="text-muted tabular-nums">{data.total}</span>} className="lg:col-span-12">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Status" className="flex rounded-control border border-line p-0.5">
-          {Object.entries(states).map(([value, word]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={(filter.get('status') ?? '') === value}
-              onClick={() => set('status', value)}
-              className="h-8.5 rounded-[3px] px-3 text-muted hover:text-ink aria-pressed:bg-ink aria-pressed:text-surface"
-            >
-              {word}
-            </button>
-          ))}
-        </div>
+        <Segments label="Status" options={states} value={filter.get('status') ?? ''} onPick={(value) => set('status', value)} />
         <Select label="Band" options={bandNames} value={filter.get('band') ?? ''} onPick={(value) => set('band', value)} />
         <Select label="Order" options={orders} value={filter.get('sort') ?? ''} onPick={(value) => set('sort', value)} />
         {filter.has('batchId') && (
@@ -129,11 +118,18 @@ function Table({ rows, version }: { rows: Candidate[]; version: number }) {
 }
 
 function Row({ row, version }: { row: Candidate; version: number }) {
-  const { status, name, createdAt, coverage, results, band, rubricVersion } = row
+  const { _id, status, name, createdAt, coverage, results, band, rubricVersion } = row
   return (
-    <tr className="border-b border-line last:border-0 [&>td]:py-3">
+    <tr className="group relative border-b border-line last:border-0 [&>td]:py-3">
       <td className="pr-4">
-        <span className={name ? 'font-medium' : 'text-muted'}>{status === 'ERASED' ? 'Erased person' : (name ?? 'No name found')}</span>
+        {status === 'ERASED' ? (
+          <span className="text-muted">Erased person</span>
+        ) : (
+          // Its ::after covers the whole row, so the row can be clicked anywhere
+          <Link to={`/app/applications/${_id}`} className={`group-hover:text-film after:absolute after:inset-0 ${name ? 'font-medium' : 'text-muted'}`}>
+            {name ?? 'No name found'}
+          </Link>
+        )}
         <span className="block text-small text-muted max-md:hidden">{when(createdAt)}</span>
         <span className="block text-small text-muted md:hidden">{statusOf(row)}</span>
       </td>

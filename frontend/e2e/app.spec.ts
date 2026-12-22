@@ -1,14 +1,5 @@
 // The way through the app: sign in, create a job, send resumes, watch them being read.
-import { PDFDocument } from 'pdf-lib'
-import { expect, signIn, test } from './helpers.ts'
-
-async function resume(name: string, lines: string[]) {
-  const document = await PDFDocument.create()
-  const page = document.addPage()
-  page.drawText(name, { x: 50, y: 760, size: 26 })
-  lines.forEach((line, i) => page.drawText(line, { x: 50, y: 720 - i * 20, size: 11 }))
-  return Buffer.from(await document.save())
-}
+import { criteria, expect, resume, signIn, test } from './helpers.ts'
 
 test('a talent lead creates a job, sends a batch and sees it finish', async ({ page }) => {
   test.setTimeout(90_000)
@@ -21,18 +12,17 @@ test('a talent lead creates a job, sends a batch and sees it finish', async ({ p
   const form = page.getByRole('dialog', { name: 'New job' })
   await form.getByLabel('Title').fill(title)
   await form.getByLabel('Full job description').fill('You will keep our services running, automate what is still done by hand, and help other teams to release without fear. You will share the on-call duty.')
-  const criteria = [['Kubernetes', 'Has run Kubernetes clusters in production'], ['Terraform', 'Has described servers as Terraform code'], ['Monitoring', 'Has set up monitoring and alerts'], ['Mentoring', 'Has guided junior engineers']]
   for (const [i, [label, description]] of criteria.entries()) {
-    await form.getByLabel(`Criterion ${i + 1}`, { exact: true }).fill(label!)
-    await form.getByLabel('What counts as evidence').nth(i).fill(description!)
+    await form.getByLabel(`Criterion ${i + 1}`, { exact: true }).fill(label)
+    await form.getByLabel('What counts as evidence').nth(i).fill(description)
   }
   await form.getByRole('button', { name: 'Create job' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await expect(page.getByText('No resumes yet')).toBeVisible()
 
   await page.getByLabel(/Drop PDFs here/).setInputFiles([
-    { name: 'a.pdf', mimeType: 'application/pdf', buffer: await resume('Lena Hartmann', ['Experience', 'Platform Engineer, Fernhill Systems', '2021 - 2024', 'Ran four Kubernetes clusters in production for paying customers', 'Wrote Terraform code for every server']) },
-    { name: 'b.pdf', mimeType: 'application/pdf', buffer: await resume('Tomas Rivera', ['Experience', 'Support Engineer, Oakline Foods', '2020 - 2024', 'Answered forty customer calls a day']) },
+    { name: 'a.pdf', mimeType: 'application/pdf', buffer: await resume({ name: 'Lena Hartmann', pages: [['Experience', 'Platform Engineer, Fernhill Systems', '2021 - 2024', 'Ran four Kubernetes clusters in production for paying customers', 'Wrote Terraform code for every server']] }) },
+    { name: 'b.pdf', mimeType: 'application/pdf', buffer: await resume({ name: 'Tomas Rivera', pages: [['Experience', 'Support Engineer, Oakline Foods', '2020 - 2024', 'Answered forty customer calls a day']] }) },
     { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('not a resume') },
     { name: 'fake.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF either') },
   ])

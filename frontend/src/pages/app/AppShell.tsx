@@ -21,7 +21,10 @@ export function AppShell() {
     <QueryClientProvider client={queryClient}>
       <Navbar
         home="/app"
-        links={[{ title: 'Overview', to: '/app' }]}
+        links={[
+          { title: 'Overview', to: '/app' },
+          { title: 'Ledger', to: '/app/ledger' },
+        ]}
         menus={[
           { title: 'Jobs', content: role ? <JobsMenu /> : null },
           { title: role ?? 'Account', content: <Account email={session.email} /> },
@@ -38,10 +41,11 @@ export function AppShell() {
 
 function JobsMenu() {
   const { data: jobs = [] } = useJobs()
+  const open = jobs.filter(({ status }) => status === 'OPEN')
   return (
     <>
       <ul className="grid gap-x-2 md:grid-cols-3">
-        {jobs.slice(0, 6).map(({ _id, title, applications: { READY = 0 } }) => (
+        {open.slice(0, 6).map(({ _id, title, applications: { READY = 0 } }) => (
           <li key={_id}>
             <Link to={`/app/jobs/${_id}`} className="group flex items-baseline justify-between gap-3 rounded-control py-2 md:p-3 md:hover:bg-sunken">
               <span className="font-medium group-hover:text-film">{title}</span>

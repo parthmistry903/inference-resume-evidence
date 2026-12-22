@@ -37,19 +37,19 @@ const menus: { title: string; items: MenuItem[] }[] = [
       {
         title: 'Pipeline',
         text: 'Five steps from a PDF to a decision',
-        href: '/#steps',
+        href: '/how#pipeline',
         picture: <PipelinePicture />,
       },
       {
         title: 'Results',
         text: 'What we measured, and what falls short',
-        href: '/#results',
+        href: '/how#results',
         picture: <ResultsPicture />,
       },
       {
         title: 'Stack',
         text: 'Node.js, React, MongoDB, S3 and SQS, all in Docker',
-        href: '/#stack',
+        href: '/how#stack',
         picture: <StackPicture />,
       },
     ],

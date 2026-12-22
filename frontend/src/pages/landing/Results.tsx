@@ -1,5 +1,7 @@
 // What was measured, good and bad. Every number comes from ARCHITECTURE.md, section 11.
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { Icon } from '../../ui/Icon.tsx'
 import { Label } from '../../ui/Label.tsx'
 import { Rise } from '../../ui/Rise.tsx'
 import { TwoTone } from '../../ui/TwoTone.tsx'
@@ -22,6 +24,9 @@ export function Results() {
       <Rise>
         <Label>Results</Label>
         <TwoTone first="Measured," second="including where it falls short." />
+        <Link to="/how#results" className="label mt-6 inline-flex items-center gap-2 hover:text-film">
+          Every target and result <Icon name="arrow" className="size-3.5" />
+        </Link>
       </Rise>
       <div className="mt-10 grid gap-2 lg:mt-14 lg:grid-cols-12">
         <Block className="bg-film-soft lg:col-span-7 lg:row-span-2" number="99.1%" text="of hidden words removed: 2,022 of 2,041, across eight ways of hiding them.">

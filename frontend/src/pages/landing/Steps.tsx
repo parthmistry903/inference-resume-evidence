@@ -1,10 +1,12 @@
 // The five steps. Each one shows what it did to the resume at the top of the page.
 import { useEffect, useState, type ReactNode } from 'react'
+import { eventNames, hiddenReasons } from '../../lib/format.ts'
 import { Label } from '../../ui/Label.tsx'
+import { PlusMinus } from '../../ui/PlusMinus.tsx'
 import { Rise } from '../../ui/Rise.tsx'
 import { StatusChip } from '../../ui/StatusChip.tsx'
 import { TwoTone } from '../../ui/TwoTone.tsx'
-import { Film, sample } from './Sample.tsx'
+import { sample, SampleFilm } from './Sample.tsx'
 
 const steps: { id: string; title: string; text: string; panel: ReactNode }[] = [
   {
@@ -17,7 +19,7 @@ const steps: { id: string; title: string; text: string; panel: ReactNode }[] = [
     id: 'mask',
     title: 'Hide the person',
     text: 'Name, contact details, pronouns and graduation years become tags. The program that talks to the model has no login for the originals.',
-    panel: <Film className="h-full w-full" />,
+    panel: <SampleFilm className="h-full w-full" />,
   },
   {
     id: 'quotes',
@@ -68,11 +70,7 @@ export function Steps() {
                 <button type="button" aria-expanded={active === i} onClick={() => setActive(i)} className="group -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-control px-3 py-4 text-left text-panel hover:bg-sunken">
                   <span className="grid size-7 shrink-0 place-items-center rounded-control border border-line font-mono text-small tabular-nums group-aria-expanded:border-ink group-aria-expanded:bg-ink group-aria-expanded:text-surface">{i + 1}</span>
                   <span className="flex-1">{title}</span>
-                  {/* A plus that turns into a minus: its upright stroke folds away */}
-                  <span className="relative size-4 text-muted transition-colors duration-180 group-hover:text-film" aria-hidden="true">
-                    <span className="absolute inset-x-0 top-[7px] h-0.5 bg-current" />
-                    <span className={`absolute inset-y-0 left-[7px] w-0.5 bg-current transition-transform duration-320 ease-out ${active === i ? 'scale-y-0' : ''}`} />
-                  </span>
+                  <PlusMinus />
                 </button>
               </h3>
               <div inert={active !== i} className={`grid transition-[grid-template-rows] duration-320 ease-out ${active === i ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
@@ -102,7 +100,7 @@ function Frame({ title, children, note }: { title: string; children: ReactNode; 
 }
 
 function Rules() {
-  const rules = ['Too small to read', 'Same colour as its background', 'Nothing of it was drawn', 'Almost no ink on the page', 'Outside the page', 'Other text printed over it', 'Drawn as different letters']
+  const rules = Object.values(hiddenReasons)
   return (
     <Frame title="Seven ways to hide a word" note="The limits were set on test resumes, then measured on new ones.">
       <ul>
@@ -170,14 +168,6 @@ function Sum() {
   )
 }
 
-const events: Record<string, string> = {
-  INGESTED: 'File received',
-  SANITIZED: 'Hidden text removed',
-  MASKED: 'Person hidden',
-  EXTRACTED: 'Quotes collected',
-  RUBRIC_EVALUATED: 'Coverage calculated',
-}
-
 function Chain() {
   return (
     <Frame title="The records of this resume" note="Each code is made from the record and the code before it. Change one record and every later one stops matching.">
@@ -186,7 +176,7 @@ function Chain() {
         {sample.ledger.map(({ seq, event, hash }) => (
           <li key={seq} className="relative flex items-center gap-4 py-2.5">
             <span className="size-[11px] shrink-0 bg-ink" aria-hidden="true" />
-            <span className="flex-1">{events[event]}</span>
+            <span className="flex-1">{eventNames[event]}</span>
             <span className="font-mono text-small text-muted">{hash}</span>
           </li>
         ))}

@@ -3,7 +3,9 @@
 @import '@fontsource-variable/hanken-grotesk/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 
-:root {
+/* `light` is for a resume: paper stays white in both themes */
+:root,
+[data-tone='light'] {
   color-scheme: light;
   --ground: #f4f6f6;
   --surface: #ffffff;
@@ -112,6 +114,12 @@
       stroke-dashoffset: -12;
     }
   }
+  --animate-draw: draw 320ms var(--ease-out) backwards;
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
   --animate-rise: rise 320ms var(--ease-out);
   @keyframes rise {
     from {
@@ -124,7 +132,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 96px;
+    scroll-padding-block: 96px; /* the navbar, and the decision bar */
   }
   [data-tone] {
     color: var(--ink);
@@ -153,6 +161,7 @@
     ::before,
     ::after {
       animation-duration: 0s !important;
+      animation-delay: 0s !important;
       transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }

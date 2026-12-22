@@ -1,30 +1,17 @@
 // The first screen: a real resume being X-rayed. One number, `scan`, decides everything that moves:
 // how much of the film is uncovered, where the line is, and what the readout has counted so far.
-import { animate, useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { coverageOf } from '../../../../shared/rules.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Scanner, useScan } from '../../ui/Scanner.tsx'
 import { TwoTone } from '../../ui/TwoTone.tsx'
-import { Film, maskedWords, Paper, sample } from './Sample.tsx'
+import { maskedWords, sample, SampleFilm, SamplePaper } from './Sample.tsx'
 
 const { height } = sample.view
 
 export function Hero() {
-  const [scan, setScan] = useState(0) // in points from the top of the page
-  const sweep = useRef<{ stop: () => void }>(null)
-  const still = useReducedMotion()
-
-  useEffect(() => {
-    if (still) return setScan(height)
-    sweep.current = animate(0, height, { duration: 3.6, delay: 0.7, ease: [0.45, 0, 0.55, 1], onUpdate: setScan })
-    return () => sweep.current?.stop()
-  }, [still])
-
-  function moveTo(place: number) {
-    sweep.current?.stop()
-    setScan(place)
-  }
+  const { scan, moveTo } = useScan(height, { duration: 3.6, delay: 0.7 }) // in points from the top of the page
 
   return (
     <section data-tone="dark" className="rounded-b-curve bg-stage">
@@ -45,50 +32,11 @@ export function Hero() {
         </div>
 
         <div className="mt-10 grid gap-2 lg:mt-14 xl:grid-cols-[1fr_380px]">
-          <Scanner scan={scan} onMove={moveTo} />
+          <Scanner follow scan={scan} height={height} onMove={moveTo} paper={<SamplePaper className="block w-full" />} film={<SampleFilm className="block w-full" />} />
           <Readout scan={scan} />
         </div>
       </div>
     </section>
-  )
-}
-
-function Scanner({ scan, onMove }: { scan: number; onMove: (place: number) => void }) {
-  const share = `${(100 * scan) / height}%`
-
-  function follow(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse') return // a finger on the resume is scrolling the page
-    const { top, height: shown } = event.currentTarget.getBoundingClientRect()
-    onMove(((event.clientY - top) / shown) * height)
-  }
-
-  return (
-    <div className="flex overflow-hidden rounded-panel border border-line bg-surface">
-      <div className="relative min-w-0 flex-1 cursor-row-resize" onPointerMove={follow}>
-        <Paper className="block w-full" />
-        <div className="absolute inset-0" style={{ clipPath: `inset(0 0 calc(100% - ${share}) 0)` }}>
-          <Film className="block w-full" />
-        </div>
-        <div className="absolute inset-x-0 h-0.5 -translate-y-1/2 bg-film" style={{ top: share }} />
-      </div>
-      {/* The ruler is a real slider, so the line also moves by keyboard and by touch */}
-      <div className="relative w-11 shrink-0 border-l border-line text-line focus-within:outline-2 focus-within:outline-film">
-        <div className="absolute inset-y-0 left-0 w-2.5 bg-[repeating-linear-gradient(currentColor_0_1px,transparent_1px_2.5%)]" />
-        <div className="absolute right-0 left-0 grid h-6 -translate-y-1/2 place-items-center bg-film font-mono text-label text-ground tabular-nums" style={{ top: `clamp(12px, ${share}, 100% - 12px)` }}>
-          {Math.round(scan)}
-        </div>
-        <input
-          type="range"
-          aria-label="Move the scan line"
-          min={0}
-          max={height}
-          step={1}
-          value={scan}
-          onChange={(event) => onMove(event.target.valueAsNumber)}
-          className="absolute inset-0 size-full cursor-row-resize touch-none opacity-0 [writing-mode:vertical-lr]"
-        />
-      </div>
-    </div>
   )
 }
 

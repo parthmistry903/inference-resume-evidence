@@ -6,6 +6,7 @@ const base = 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounde
 const looks = {
   solid: 'border-transparent bg-ink text-ground hover:bg-film',
   outline: 'border-line text-ink hover:border-ink',
+  danger: 'border-transparent bg-hidden text-ground hover:bg-ink',
 }
 type Look = { look?: keyof typeof looks }
 
