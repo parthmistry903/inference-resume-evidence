@@ -7,11 +7,13 @@ import { GetQueueAttributesCommand } from '@aws-sdk/client-sqs'
 import type { Application, Job } from '../../shared/types.ts'
 import { app, setUp } from '../src/api.ts'
 import { stopOcr } from '../src/engines/ocr.ts'
+import { parseResume } from '../src/parser.ts'
 import { makeResume, planClean } from '../src/seed/resumes.ts'
 import { applications, mongo, vaultMongo } from '../src/services/db.ts'
 import { auth, firestore } from '../src/services/firebase.ts'
-import { sqs, urlOf, type Queue } from '../src/services/queue.ts'
-import { deleteFiles } from '../src/services/storage.ts'
+import { handleNext, sqs, urlOf, type Queue } from '../src/services/queue.ts'
+import { deleteFiles, savePdf } from '../src/services/storage.ts'
+import { extractResume } from '../src/worker.ts'
 
 // A complete invented resume, and the answers that belong to it
 const first = await makeResume(planClean('tests', 1)[0]!)
@@ -58,12 +60,15 @@ export async function signInAs(role?: 'admin' | 'recruiter') {
   return ((await response.json()) as { idToken: string }).idToken
 }
 
-export async function call<T = unknown>(token: string, method: string, path: string, body?: unknown, base = address) {
-  const response = await fetch(base + path, {
+export const request = (token: string, method: string, path: string, body?: unknown, base = address) =>
+  fetch(base + path, {
     method,
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+
+export async function call<T = unknown>(...args: Parameters<typeof request>) {
+  const response = await request(...args)
   return { status: response.status, body: (await response.json()) as T }
 }
 
@@ -123,6 +128,25 @@ export async function countMessages(queue: Queue) {
     new GetQueueAttributesCommand({ QueueUrl: await urlOf(queue), AttributeNames: ['ApproximateNumberOfMessages'] }),
   )
   return Number(Attributes!.ApproximateNumberOfMessages)
+}
+
+// Runs the parser and then the worker on one resume, without the queues.
+export async function processResume(applicationId: string) {
+  await parseResume(applicationId)
+  await extractResume(applicationId, () => Promise.resolve())
+}
+
+// Saves a file as a waiting resume of this job.
+export async function saveResume(jobId: string, file: Uint8Array = PDF, changes: Partial<Application> = {}) {
+  const application = newApplication({ jobId, ...changes })
+  await applications.insertOne(application)
+  await savePdf(application._id, file)
+  return application
+}
+
+// Lets the worker handle every message that is waiting.
+export async function emptyQueue() {
+  while (await countMessages('extract')) await handleNext('extract', extractResume)
 }
 
 export const progressOf = async (batchId: string) => (await firestore.doc(`batches/${batchId}`).get()).data()

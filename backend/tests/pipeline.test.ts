@@ -14,7 +14,7 @@ import { handleNext, send } from '../src/services/queue.ts'
 import { RAW, s3, savePdf } from '../src/services/storage.ts'
 import { readPerson } from '../src/services/vault.ts'
 import { extractResume, failResume } from '../src/worker.ts'
-import { call, countMessages, createJob, jobInput, newApplication, PDF, PERSON, progressOf, signInAs, startApi, stopApi } from './helpers.ts'
+import { call, countMessages, createJob, emptyQueue, jobInput, newApplication, PDF, PERSON, progressOf, signInAs, startApi, stopApi } from './helpers.ts'
 
 let admin: string
 let jobId: string
@@ -179,9 +179,9 @@ test('a rubric edited while the worker reads a resume loses nothing', async () =
   const { _id } = await save({ status: 'PARSED' })
   const criteria = jobInput().criteria.map((criterion) => ({ ...criterion, weight: 1 }))
   changeAfterNextRead(jobs, () => call(admin, 'PUT', `/api/jobs/${jobId}`, jobInput({ criteria })))
-  await extractResume(_id)
+  await extractResume(_id, () => Promise.resolve())
   expect(await load(_id)).toMatchObject({ status: 'PARSED', rubricVersion: 2 }) // the old rubric was refused
-  await handleNext('extract', extractResume) // the edit left a new message
+  await emptyQueue() // the edit left a new message, and one for every finished resume of this job
   expect(await load(_id)).toMatchObject({ status: 'READY', rubricVersion: 2 })
 })
 

@@ -1,6 +1,6 @@
 // The two databases. "inference" holds no direct personal details; "vault" holds only encrypted ones.
 import { MongoClient, type Filter, type MongoServerError } from 'mongodb'
-import type { Application, Batch, Job, Signature, Status, VaultKey, VaultPerson } from '../../../shared/types.ts'
+import type { Application, Batch, Job, LedgerRecord, Signature, Status, VaultKey, VaultPerson } from '../../../shared/types.ts'
 import { config } from '../config.ts'
 
 export const mongo = new MongoClient(config.MONGO_URL)
@@ -11,6 +11,7 @@ export const jobs = db.collection<Job>('jobs')
 export const batches = db.collection<Batch>('batches')
 export const applications = db.collection<Application>('applications')
 export const signatures = db.collection<Signature>('signatures')
+export const ledger = db.collection<LedgerRecord>('ledger')
 
 // Only services/vault.ts uses these two. They throw in the worker, which has no vault login.
 const vaultDb = () => {
@@ -24,6 +25,8 @@ export async function createIndexes() {
   await batches.createIndex({ jobId: 1 })
   await signatures.createIndex({ applicationId: 1 }, { unique: true })
   await signatures.createIndex({ bandKeys: 1 })
+  await ledger.createIndex({ seq: 1 }, { unique: true })
+  await ledger.createIndex({ key: 1 }, { unique: true })
   await vaultKeys().createIndex({ applicationId: 1 }, { unique: true })
   await vaultPeople().createIndex({ applicationId: 1 }, { unique: true })
   await applications.createIndex({ jobId: 1, status: 1 })

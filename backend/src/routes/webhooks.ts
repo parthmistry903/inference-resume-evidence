@@ -7,7 +7,7 @@ import { pdfProblem } from '../engines/pdf.ts'
 import { checkInput, HttpError, limitPerMinute } from '../http.ts'
 import { applications, batches, ignoreDuplicate } from '../services/db.ts'
 import { savePdf } from '../services/storage.ts'
-import { saveKnownName } from '../services/vault.ts'
+import { deletePerson, saveKnownName } from '../services/vault.ts'
 import { sendQueued } from './batches.ts'
 import { findOpenJob } from './jobs.ts'
 
@@ -59,6 +59,8 @@ webhookRoutes.post('/webhooks/ats', limitPerMinute(120), express.raw({ type: () 
     await savePdf(_id, bytes)
     if (candidateName) await saveKnownName(_id, candidateName)
     await applications.updateOne({ _id, status: 'UPLOADING' }, { $set: { status: 'QUEUED' } })
+    // A second delivery can be so slow that the person was erased meanwhile. Then remove what it just wrote.
+    if (await applications.findOne({ _id, status: 'ERASED' })) await deletePerson(_id)
   }
   await sendQueued({ _id })
   res.status(202).json({ applicationId: _id })

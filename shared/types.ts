@@ -105,27 +105,44 @@ export type Result = z.infer<typeof Result>
 export const Question = z.strictObject({ criterionId: id, text: z.string().min(1) })
 export type Question = z.infer<typeof Question>
 
+// What the model, or the offline matcher, has to answer. Nothing in it is trusted until the quotes are checked.
+export const Answer = z.strictObject({
+  results: z.array(Result.pick({ criterionId: true, status: true, value: true, quote: true })),
+  questions: z.array(Question),
+})
+export type Answer = z.infer<typeof Answer>
+
 export const Coverage = z.strictObject({
   rulesVersion: z.string(),
   percent: z.number().min(0).max(100),
   requiredMet: z.int(),
   requiredTotal: z.int(),
-  missing: z.array(id),
+  missing: z.array(id), // the must-haves without full evidence
 })
 export type Coverage = z.infer<typeof Coverage>
 
 // ---- Decisions ----
 
+// A fixed list, because the reason goes into the ledger, which must never hold free text about a person.
+export const RejectReason = z.enum(['MUST_HAVE_MISSING', 'EVIDENCE_TOO_WEAK', 'INTEGRITY_CONCERN', 'POSITION_FILLED', 'CANDIDATE_WITHDREW', 'OTHER'])
+
 export const Decision = z.strictObject({
   id,
   action: z.enum(['ADVANCE', 'CLARIFY', 'HOLD', 'REJECT']),
-  reason: z.string().nullable(),
+  reason: RejectReason.nullable(),
   by: id,
   at: z.date(),
   reviewMs: z.int().min(0),
   rubricVersion: z.int().min(1),
 }) // the note lives in the vault
 export type Decision = z.infer<typeof Decision>
+
+// What the browser sends. It makes up the id, so a double click is one decision.
+// It also says which rubric version was on the screen.
+export const DecisionInput = Decision.omit({ by: true, at: true })
+  .extend({ id: z.uuid(), note: z.string().trim().max(2000).optional() })
+  .refine(({ action, reason }) => (action === 'REJECT') === (reason !== null), 'Reject needs a reason, and only Reject has one')
+  .refine(({ reason, note }) => reason !== 'OTHER' || note, 'Explain the reason "other" in the note')
 
 // ---- Applications: one resume for one job ----
 
@@ -143,6 +160,7 @@ export const Application = z.strictObject({
   failure: z.string().optional(), // why the status is FAILED
   // saved by the parser
   digest: z.string().optional(), // SHA-256 of the file
+  pages: z.array(z.strictObject({ width: z.number(), height: z.number() })).optional(), // in points, like every box
   nameFound: z.boolean().optional(),
   lines: z.array(Line).optional(), // masked
   hidden: z.array(Hidden).optional(),
@@ -150,10 +168,12 @@ export const Application = z.strictObject({
   band: z.enum(['CLEAR', 'REVIEW', 'HIGH_RISK']).optional(),
   // saved by the worker
   rubricVersion: z.int().optional(),
+  criteria: JobInput.shape.criteria.optional(), // the rubric of that version, because the job keeps only its newest
   results: z.array(Result).optional(),
   coverage: Coverage.optional(),
   questions: z.array(Question).optional(),
   extractedBy: z.string().optional(), // model name, or "offline"
+  extractedVersion: z.int().optional(), // the rubric version the evidence was read with; new weights don't change it
   // saved when a person decides
   decision: Decision.optional(),
 })
@@ -184,6 +204,9 @@ export const LedgerRecord = z.strictObject({
 })
 export type LedgerRecord = z.infer<typeof LedgerRecord>
 
+// A record before it is hashed and signed
+export type LedgerContent = Omit<LedgerRecord, 'hash' | 'signature'>
+
 // ---- Vault: always encrypted ----
 
 export const VaultKey = z.strictObject({ applicationId: id, wrappedKey: z.string() })
@@ -206,6 +229,16 @@ export const Person = z.strictObject({
   notes: z.array(z.strictObject({ decisionId: id, text: z.string() })),
 })
 export type Person = z.infer<typeof Person>
+
+// ---- Filters of the candidate list, from the address bar ----
+
+export const ListFilter = z.strictObject({
+  status: Status.optional(),
+  band: Application.shape.band,
+  batchId: id.optional(),
+  sort: z.enum(['arrival', 'coverage']).default('arrival'),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+})
 
 // ---- Messages ----
 

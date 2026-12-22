@@ -3,13 +3,17 @@ import express from 'express'
 import { config } from './config.ts'
 import { errorHandler, limitPerMinute, notFound, signedIn } from './http.ts'
 import { log } from './log.ts'
+import { applicationRoutes } from './routes/applications.ts'
 import { batchRoutes } from './routes/batches.ts'
-import { jobRoutes } from './routes/jobs.ts'
+import { jobRoutes, listBatches } from './routes/jobs.ts'
+import { ledgerRoutes } from './routes/ledger.ts'
 import { webhookRoutes } from './routes/webhooks.ts'
-import { batches, countByStatus, createIndexes, jobs, pingDatabases } from './services/db.ts'
+import { applications, countByStatus, createIndexes, jobs, pingDatabases } from './services/db.ts'
 import { createKeys } from './services/keys.ts'
+import { repairCopies } from './services/ledger.ts'
 import { createQueues, pingQueues } from './services/queue.ts'
 import { createBuckets, pingStorage } from './services/storage.ts'
+import { finishErasures } from './services/vault.ts'
 
 export const app = express()
 
@@ -32,15 +36,21 @@ app.use('/api', webhookRoutes) // before the login check: it has its own signatu
 app.use('/api', limitPerMinute(600), signedIn, express.json())
 
 app.get('/api/overview', async (_req, res) => {
-  const [openJobs, applications, recentBatches] = await Promise.all([
+  const countReady = (band: 'CLEAR' | 'REVIEW' | 'HIGH_RISK') => applications.countDocuments({ status: 'READY', band })
+  const [openJobs, counts, CLEAR, REVIEW, HIGH_RISK, newest] = await Promise.all([
     jobs.countDocuments({ status: 'OPEN' }),
     countByStatus({}),
-    batches.find().sort({ createdAt: -1 }).limit(10).toArray(),
+    countReady('CLEAR'),
+    countReady('REVIEW'),
+    countReady('HIGH_RISK'),
+    listBatches({}),
   ])
-  res.json({ openJobs, applications, recentBatches })
+  const titles = new Map((await jobs.find({ _id: { $in: newest.map(({ jobId }) => jobId) } }).toArray()).map((job) => [job._id, job.title]))
+  const recentBatches = newest.map((batch) => ({ ...batch, jobTitle: titles.get(batch.jobId) }))
+  res.json({ openJobs, applications: counts, waitingByBand: { CLEAR, REVIEW, HIGH_RISK }, recentBatches })
 })
 
-app.use('/api', jobRoutes, batchRoutes)
+app.use('/api', jobRoutes, batchRoutes, applicationRoutes, ledgerRoutes)
 app.use(() => {
   throw notFound('Page')
 })
@@ -53,5 +63,7 @@ export async function setUp() {
 
 if (import.meta.main) {
   await setUp()
+  await finishErasures()
+  await repairCopies()
   app.listen(config.PORT, () => log('api_ready', { port: config.PORT }))
 }

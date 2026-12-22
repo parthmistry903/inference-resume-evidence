@@ -8,6 +8,7 @@ x-aws: &aws
   AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
   AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
   AWS_NAME_PREFIX: ${AWS_NAME_PREFIX}
+  LEDGER_RETENTION_DAYS: ${LEDGER_RETENTION_DAYS:-1}
 
 x-health: &health
   interval: 30s
@@ -113,6 +114,9 @@ services:
       MONGO_URL: mongodb://app:${MONGO_APP_PASSWORD}@mongo/inference
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
       FIRESTORE_EMULATOR_HOST: firebase:8080
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-https://api.groq.com/openai/v1}
+      MODEL_NAME: ${MODEL_NAME:-openai/gpt-oss-120b}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
     depends_on:
       api: { condition: service_healthy }
     healthcheck: *queue-health

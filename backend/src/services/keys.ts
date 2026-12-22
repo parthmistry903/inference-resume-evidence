@@ -6,7 +6,9 @@ import {
   DescribeKeyCommand,
   GenerateDataKeyCommand,
   GenerateMacCommand,
+  GetPublicKeyCommand,
   KMSClient,
+  SignCommand,
   type CreateKeyCommandInput,
 } from '@aws-sdk/client-kms'
 import { config } from '../config.ts'
@@ -38,6 +40,29 @@ export async function unwrapKey(wrappedKey: string) {
 export async function keyedHash(text: string) {
   const { Mac } = await kms.send(new GenerateMacCommand({ KeyId: HASH_KEY, MacAlgorithm: 'HMAC_SHA_256', Message: Buffer.from(text) }))
   return Buffer.from(Mac!).toString('hex')
+}
+
+// Signs with the key that never leaves KMS. Returns base64.
+export async function signText(text: string) {
+  const { Signature } = await kms.send(
+    new SignCommand({ KeyId: LEDGER_KEY, MessageType: 'RAW', SigningAlgorithm: 'ECDSA_SHA_256', Message: Buffer.from(text) }),
+  )
+  return toP1363(Signature!).toString('base64')
+}
+
+export async function ledgerPublicKey() {
+  const { PublicKey } = await kms.send(new GetPublicKeyCommand({ KeyId: LEDGER_KEY }))
+  return Buffer.from(PublicKey!).toString('base64')
+}
+
+// A signature is two numbers, r and s. KMS writes them as DER: 0x30, length, then 0x02, length, number, twice.
+// Browsers want exactly 32 bytes of r followed by 32 bytes of s (P1363).
+export function toP1363(der: Uint8Array) {
+  const rLength = der[3]!
+  const r = der.subarray(4, 4 + rLength)
+  const s = der.subarray(4 + rLength + 2)
+  // DER drops leading zeros, or adds one, so fill up to 32 bytes and keep the last 32.
+  return Buffer.concat([r, s].map((number) => Buffer.concat([Buffer.alloc(32), number]).subarray(-32)))
 }
 
 async function createKey(alias: string, settings: CreateKeyCommandInput) {

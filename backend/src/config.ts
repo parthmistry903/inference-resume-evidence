@@ -10,6 +10,11 @@ const Settings = z.object({
   WEB_ORIGIN: z.string().optional(), // API only: the site allowed to upload files
   WEBHOOK_SECRET: z.string().min(32).optional(), // API only
   FIREBASE_PROJECT_ID: z.string().optional(), // the parser never talks to Firebase
+  LEDGER_RETENTION_DAYS: z.coerce.number().int().min(1).default(1), // how long a ledger copy can't be deleted
+  // Worker only. Without a key the offline matcher is used.
+  MODEL_BASE_URL: z.string().optional(),
+  MODEL_NAME: z.string().optional(),
+  MODEL_API_KEY: z.string().optional(),
   PORT: z.coerce.number().default(3000),
 })
 

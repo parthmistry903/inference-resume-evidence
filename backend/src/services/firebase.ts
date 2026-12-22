@@ -11,7 +11,7 @@ export const auth = getAuth(app)
 export const firestore = getFirestore(app)
 
 // Counts again from MongoDB instead of adding one, so a repeated message can't make the numbers wrong.
-export async function updateProgress(batchId: string) {
+export async function updateProgress(batchId: string, pausedUntil: Date | null = null) {
   const ref = firestore.doc(`batches/${batchId}`)
   await firestore.runTransaction(async (transaction) => {
     // Reading first makes two updates take turns, so an older count can't overwrite a newer one.
@@ -22,7 +22,7 @@ export async function updateProgress(batchId: string) {
       parsed: PARSED + READY + DECIDED,
       ready: READY + DECIDED,
       failed: FAILED,
-      pausedUntil: null,
+      pausedUntil,
       updatedAt: new Date(),
     }
     transaction.set(ref, BatchProgress.parse(progress))

@@ -18,9 +18,9 @@ import { log } from '../log.ts'
 export type Queue = 'parse' | 'extract' | 'parse-dead' | 'extract-dead'
 
 // `extend` hides the message for longer, for work that has to wait.
-type Handler = (applicationId: string, extend: (seconds: number) => Promise<unknown>) => Promise<void>
+export type Handler = (applicationId: string, extend: (seconds: number) => Promise<unknown>) => Promise<void>
 
-const HIDDEN_SECONDS = 5 * 60
+export const HIDDEN_SECONDS = 5 * 60
 const KEEP_SECONDS = 14 * 24 * 60 * 60 // the SQS maximum; the default of 4 days could drop a waiting resume
 const MAX_TRIES = 3
 const RETRY_SECONDS = 10
@@ -93,10 +93,12 @@ export async function handleNext(queue: Queue, handle: Handler) {
   }
 }
 
-export async function consume(queue: Queue, handle: Handler) {
+// `ready` is awaited before each message is taken, for a program that sometimes has to stop.
+export async function consume(queue: Queue, handle: Handler, ready?: () => Promise<void>) {
   log('listening', { queue })
   for (;;) {
     try {
+      await ready?.()
       await handleNext(queue, handle)
       await writeFile('/tmp/alive', '') // the Docker health check looks at the age of this file
     } catch (error) {

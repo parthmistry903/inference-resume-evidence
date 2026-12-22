@@ -1,10 +1,12 @@
-// S3: the original files and page pictures, and later the locked ledger copies.
+// S3: the original files and page pictures, and the locked copies of the ledger.
 import {
   CreateBucketCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
+  ListObjectVersionsCommand,
   PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
@@ -12,6 +14,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { config } from '../config.ts'
 import type { FileStart } from '../engines/pdf.ts'
+import type { LedgerRecord } from '../../../shared/types.ts'
 
 export const RAW = `${config.AWS_NAME_PREFIX}-raw`
 const LEDGER = `${config.AWS_NAME_PREFIX}-ledger`
@@ -92,4 +95,59 @@ export async function peekPdf(applicationId: string): Promise<FileStart | undefi
 export async function readPdf(applicationId: string) {
   const { Body } = await s3.send(new GetObjectCommand({ Bucket: RAW, Key: pdfKey(applicationId) }))
   return Body!.transformToByteArray()
+}
+
+export async function readPageImage(applicationId: string, page: number) {
+  try {
+    const { Body } = await s3.send(new GetObjectCommand({ Bucket: RAW, Key: `${applicationId}/page-${page}.png` }))
+    return await Body!.transformToByteArray()
+  } catch (error) {
+    if ((error as Error).name === 'NoSuchKey') return undefined
+    throw error
+  }
+}
+
+// ---- Locked copies of the ledger ----
+
+const copyKey = (seq: number) => `${seq}.json`
+
+export async function hasCopy(seq: number) {
+  try {
+    await s3.send(new HeadObjectCommand({ Bucket: LEDGER, Key: copyKey(seq) }))
+    return true
+  } catch (error) {
+    if ((error as Error).name === 'NotFound') return false
+    throw error
+  }
+}
+
+// COMPLIANCE: until the date passes nobody can delete this version, not even the owner of the account.
+export const saveCopy = (record: LedgerRecord) =>
+  s3.send(
+    new PutObjectCommand({
+      Bucket: LEDGER,
+      Key: copyKey(record.seq),
+      Body: JSON.stringify(record),
+      ContentType: 'application/json',
+      ObjectLockMode: 'COMPLIANCE',
+      ObjectLockRetainUntilDate: new Date(Date.now() + config.LEDGER_RETENTION_DAYS * 24 * 60 * 60 * 1000),
+    }),
+  )
+
+// Which copies exist: the oldest version of each. A later version could be a forgery, the first one can't be replaced.
+export async function listCopies() {
+  const oldest = new Map<number, string>()
+  let from: { KeyMarker?: string; VersionIdMarker?: string } = {}
+  for (;;) {
+    const page = await s3.send(new ListObjectVersionsCommand({ Bucket: LEDGER, ...from }))
+    // S3 lists the versions of one key from new to old, so the last one seen is the oldest.
+    for (const { Key, VersionId } of page.Versions ?? []) oldest.set(parseInt(Key!), VersionId!)
+    if (!page.IsTruncated) return oldest
+    from = { KeyMarker: page.NextKeyMarker, VersionIdMarker: page.NextVersionIdMarker }
+  }
+}
+
+export async function readCopy(seq: number, version: string) {
+  const { Body } = await s3.send(new GetObjectCommand({ Bucket: LEDGER, Key: copyKey(seq), VersionId: version }))
+  return JSON.parse(await Body!.transformToString()) as unknown
 }

@@ -16,5 +16,6 @@ Object.assign(process.env, {
   FIREBASE_PROJECT_ID: 'demo-inference-test',
   FIREBASE_AUTH_EMULATOR_HOST: 'localhost:9099',
   FIRESTORE_EMULATOR_HOST: 'localhost:8080',
+  MODEL_API_KEY: '', // never the real model, even when .env has a key
   PORT: '3100', // used only by the copy of the API that crash.test.ts starts
 })

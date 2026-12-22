@@ -1,4 +1,4 @@
-.PHONY: up down reset seed test eval logs
+.PHONY: up down reset seed ats test eval eval-evidence logs
 
 # Build and start everything, then wait until every part is healthy
 up: .env
@@ -12,9 +12,13 @@ reset: .env
 	docker compose down --volumes
 	$(MAKE) up
 
-# Create the demo users
+# Create the demo users, five jobs and 63 resumes, all through the real pipeline. Takes about two minutes
 seed:
 	docker compose exec api node src/seed/seed.ts
+
+# Act as an ATS: send five signed webhooks to the newest open job
+ats:
+	docker compose exec api node src/seed/ats.ts
 
 # Needs `make up` first: the tests use the real MongoDB, S3, SQS and Firebase
 test:
@@ -27,6 +31,11 @@ eval:
 	cd backend && node src/seed/eval.ts rules
 	cd backend && node src/seed/eval.ts ocr-clean
 	cd backend && node src/seed/eval.ts ocr-attacks
+
+# Measure the evidence step on 30 resumes, with the model if there is a key. Needs `make up` first.
+# A free key takes about 80 calls and 15 minutes or more; without a key it takes seconds
+eval-evidence:
+	docker compose exec worker node src/seed/eval-evidence.ts
 
 logs:
 	docker compose logs --follow api parser worker
