@@ -1,0 +1,12 @@
+// The public site on Cloudflare: static files only, no server code. `npx wrangler deploy` reads this file.
+{
+  "name": "inference-resume-evidence",
+  "compatibility_date": "2026-12-01",
+  // Always the recorded site, whatever build command the dashboard has: plain `npm run build` needs a backend.
+  "build": { "command": "npm run build:snapshot" },
+  "assets": {
+    "directory": "./frontend/dist",
+    // The pages exist only in the browser, so a reload on /app/ledger has to get index.html
+    "not_found_handling": "single-page-application"
+  }
+}

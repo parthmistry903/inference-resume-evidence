@@ -2,6 +2,10 @@
 
 **Resume screening you can check, line by line.** The model only finds quotes, plain rules do the scoring, and a person decides.
 
+[![CI](https://github.com/parthmistry903/inference-resume-evidence/actions/workflows/ci.yml/badge.svg)](https://github.com/parthmistry903/inference-resume-evidence/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live%20demo-inference.parthmistry.me-0A6A94)](https://inference.parthmistry.me)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-0F6B47)](LICENSE)
+
 [Live site](https://inference.parthmistry.me) (a recording of the real backend, with no server behind it) · [X-ray your own PDF](https://inference.parthmistry.me/xray)
 
 ![The start page: a resume under the X-ray, with a hidden line in pink and quotes in green](docs/landing.png)

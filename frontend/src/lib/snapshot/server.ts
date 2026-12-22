@@ -1,7 +1,7 @@
 // The public site has no server. This file answers the same requests inside the visitor's tab, starting from what
 // `make snapshot` recorded. Changes live in memory only, so a reload brings the recording back.
 // Coverage, quotes and the ledger are not imitated: they are the same files that the backend runs.
-import { prettifyError } from 'zod'
+import { config, prettifyError } from 'zod'
 import { matchOffline } from '../../../../backend/src/engines/offline.ts'
 import { checkAnswer } from '../../../../backend/src/engines/quotes.ts'
 import { hashOf, verifyChain } from '../../../../shared/chain.ts'
@@ -9,6 +9,8 @@ import { coverageOf, wordingOf } from '../../../../shared/rules.ts'
 import { DecisionInput, JobInput, type Application, type Batch, type Job, type LedgerRecord } from '../../../../shared/types.ts'
 import type { Card, Json, Method } from '../api.ts'
 import { currentRole } from './auth.ts'
+
+config({ jitless: true }) // Zod builds faster checks with eval, which the headers of the public site forbid
 
 export type Resume = Json<Application> & { person: Card['person'] }
 export type Recording = {
