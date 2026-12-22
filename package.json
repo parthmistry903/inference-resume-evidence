@@ -13,7 +13,9 @@
   "scripts": {
     "typecheck": "tsc",
     "lint": "eslint . --max-warnings 0",
-    "test": "npm test -w backend"
+    "test": "npm test -w backend",
+    "build": "npm run build -w frontend",
+    "e2e": "npm run e2e -w frontend"
   },
   "dependencies": {
     "mupdf": "1.28.6",

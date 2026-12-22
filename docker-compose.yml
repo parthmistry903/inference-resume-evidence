@@ -127,6 +127,7 @@ services:
     environment:
       API_URL: http://api:3000
       VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      VITE_DEMO_PASSWORD: ${DEMO_PASSWORD} # for the two demo buttons on the sign-in page
     volumes: # edits show up without a rebuild
       - ./frontend/src:/app/frontend/src
       - ./shared:/app/shared

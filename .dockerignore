@@ -3,3 +3,4 @@
 .git
 .env
 **/eval-misses
+**/test-results

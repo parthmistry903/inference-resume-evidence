@@ -1,70 +1,31 @@
-// A bare page for now: sign in, then see whether every service is up. P4 replaces it.
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
-import { useEffect, useState, type FormEvent } from 'react'
+// Starts the site and says which address shows which page. The app's pages load only when somebody opens them.
 import { createRoot } from 'react-dom/client'
-import { auth } from './lib/auth.ts'
+import { createBrowserRouter, RouterProvider } from 'react-router'
+import { Landing } from './pages/landing/Landing.tsx'
+import { NotFound } from './pages/NotFound.tsx'
+import { SiteShell } from './ui/SiteShell.tsx'
+import './theme.css'
 
-function SignIn() {
-  const [error, setError] = useState('')
+const router = createBrowserRouter([
+  {
+    element: <SiteShell />,
+    HydrateFallback: () => null,
+    children: [
+      { path: '/', element: <Landing /> },
+      { path: '/login', lazy: async () => ({ Component: (await import('./pages/Login.tsx')).Login }) },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+  {
+    path: '/app',
+    HydrateFallback: () => null,
+    lazy: async () => ({ Component: (await import('./pages/app/AppShell.tsx')).AppShell }),
+    children: [
+      { index: true, lazy: async () => ({ Component: (await import('./pages/app/Overview.tsx')).Overview }) },
+      { path: 'jobs', lazy: async () => ({ Component: (await import('./pages/jobs/Jobs.tsx')).Jobs }) },
+      { path: 'jobs/:id', lazy: async () => ({ Component: (await import('./pages/job/JobPage.tsx')).JobPage }) },
+    ],
+  },
+])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    try {
-      await signInWithEmailAndPassword(auth, form.get('email') as string, form.get('password') as string)
-    } catch {
-      setError('That email and password do not match an account.')
-    }
-  }
-
-  return (
-    <form onSubmit={(event) => void submit(event)}>
-      <p>
-        <label>
-          Email <input name="email" type="email" autoComplete="username" required />
-        </label>
-      </p>
-      <p>
-        <label>
-          Password <input name="password" type="password" autoComplete="current-password" required />
-        </label>
-      </p>
-      <button>Sign in</button>
-      <p role="alert">{error}</p>
-    </form>
-  )
-}
-
-function Health({ user }: { user: User }) {
-  const [health, setHealth] = useState('Checking…')
-
-  useEffect(() => {
-    fetch('/health')
-      .then((response) => response.json())
-      .then((body) => setHealth(JSON.stringify(body, null, 2)))
-      .catch(() => setHealth('The API did not answer.'))
-  }, [])
-
-  return (
-    <>
-      <p>
-        Signed in as {user.email} <button onClick={() => void signOut(auth)}>Sign out</button>
-      </p>
-      <pre>{health}</pre>
-    </>
-  )
-}
-
-function App() {
-  const [user, setUser] = useState<User | null>()
-  useEffect(() => onAuthStateChanged(auth, setUser), [])
-  if (user === undefined) return null // Firebase is still checking for an earlier login
-  return (
-    <main>
-      <h1>Inference</h1>
-      {user ? <Health user={user} /> : <SignIn />}
-    </main>
-  )
-}
-
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<RouterProvider router={router} />)

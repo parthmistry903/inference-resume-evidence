@@ -1,4 +1,4 @@
-.PHONY: up down reset seed ats test eval eval-evidence logs
+.PHONY: up down reset seed ats test e2e eval eval-evidence logs
 
 # Build and start everything, then wait until every part is healthy
 up: .env
@@ -25,6 +25,11 @@ test:
 	npm run typecheck
 	npm run lint
 	npm test
+
+# Click through the site in a real browser. Needs `make up` and `make seed`, and once: npx playwright install chromium
+e2e:
+	npm run build
+	npm run e2e
 
 # Measure the document engine on 1,330 generated resumes. Takes about 7 minutes and needs no Docker
 eval:

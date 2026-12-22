@@ -3,7 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Inference</title>
+    <meta name="description" content="Inference reads resumes against your criteria, shows the exact line behind each answer and finds text hidden from human readers. A person makes every decision." />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <script>
+      // Before the first paint, so the page never flashes in the wrong theme
+      document.documentElement.dataset.theme =
+        localStorage.getItem('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    </script>
   </head>
   <body>
     <div id="root"></div>

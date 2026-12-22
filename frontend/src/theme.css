@@ -1,0 +1,179 @@
+/* Every design token, once. The reasons are in DESIGN.md. */
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+
+:root {
+  color-scheme: light;
+  --ground: #f4f6f6;
+  --surface: #ffffff;
+  --sunken: #e9edee;
+  --stage: #0c1114;
+  --line: #d5dcde;
+  --ink: #0f1518;
+  --muted: #56636a;
+  --film: #0a6a94;
+  --film-soft: #cfe8f3;
+  --found: #0f6b47;
+  --found-soft: #cdefdd;
+  --partial: #7a5200;
+  --partial-soft: #fbe7b2;
+  --hidden: #a81546;
+  --hidden-soft: #ffd3df;
+  --glass: rgb(255 255 255 / 0.94);
+  --float: 0 1px 2px rgb(15 21 24 / 0.06), 0 12px 32px rgb(15 21 24 / 0.07);
+}
+
+/* `theme` is on <html>, for the whole site. `tone` is on parts that are dark in both themes, such as the hero */
+[data-theme='dark'],
+[data-tone='dark'] {
+  color-scheme: dark;
+  --ground: #0c1114;
+  --surface: #141b1f;
+  --sunken: #0f1518;
+  --stage: #070a0c;
+  --line: #263037;
+  --ink: #f2f5f5;
+  --muted: #98a6ad;
+  --film: #8fd3f4;
+  --film-soft: #16303c;
+  --found: #7fe0b2;
+  --found-soft: #12332a;
+  --partial: #f3cb6b;
+  --partial-soft: #382c10;
+  --hidden: #ff93b0;
+  --hidden-soft: #401726;
+  --glass: rgb(20 27 31 / 0.88);
+  --float: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.4);
+}
+
+/* `initial` removes Tailwind's own values, so only ours can be used */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-stage: var(--stage);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-film: var(--film);
+  --color-film-soft: var(--film-soft);
+  --color-found: var(--found);
+  --color-found-soft: var(--found-soft);
+  --color-partial: var(--partial);
+  --color-partial-soft: var(--partial-soft);
+  --color-hidden: var(--hidden);
+  --color-hidden-soft: var(--hidden-soft);
+  --color-glass: var(--glass);
+
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --text-*: initial;
+  --text-hero: clamp(40px, 6vw, 72px);
+  --text-hero--line-height: 1.04;
+  --text-hero--letter-spacing: -0.03em;
+  --text-section: clamp(32px, 4.2vw, 52px);
+  --text-section--line-height: 1.08;
+  --text-section--letter-spacing: -0.03em;
+  --text-number: 64px;
+  --text-number--line-height: 1;
+  --text-number--letter-spacing: -0.04em;
+  --text-title: 36px;
+  --text-title--line-height: 1.1;
+  --text-title--letter-spacing: -0.02em;
+  --text-panel: 20px;
+  --text-panel--line-height: 1.3;
+  --text-panel--letter-spacing: -0.01em;
+  --text-lead: 18px;
+  --text-lead--line-height: 1.5;
+  --text-body: 15px;
+  --text-body--line-height: 1.55;
+  --text-small: 13px;
+  --text-small--line-height: 1.45;
+  --text-label: 11.5px;
+  --text-label--line-height: 1.3;
+  --text-label--letter-spacing: 0.04em;
+
+  --radius-*: initial;
+  --radius-control: 4px;
+  --radius-panel: 10px;
+  --radius-curve: 32px;
+
+  --shadow-*: initial;
+  --shadow-float: var(--float);
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-flow: flow 600ms linear infinite;
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -12;
+    }
+  }
+  --animate-rise: rise 320ms var(--ease-out);
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 96px;
+  }
+  [data-tone] {
+    color: var(--ink);
+  }
+  body {
+    @apply bg-ground text-ink font-sans text-body antialiased;
+  }
+  /* The colour change of every link and button */
+  a,
+  button {
+    transition: color 180ms, background-color 180ms, border-color 180ms;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--film);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--film-soft);
+    color: var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0s !important;
+      transition-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* The content width, with its side margins */
+@utility page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1320px;
+  padding-inline: 16px;
+  @variant md {
+    padding-inline: 24px;
+  }
+  @variant lg {
+    padding-inline: 40px;
+  }
+}
+
+/* The small mono capitals */
+@utility label {
+  @apply font-mono text-label uppercase;
+}
