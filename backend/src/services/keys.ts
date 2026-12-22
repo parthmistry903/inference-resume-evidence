@@ -1,8 +1,11 @@
-// KMS: the master key that wraps each candidate's key, and the key that signs the ledger.
+// KMS: the master key that wraps each candidate's key, the key that signs the ledger, and the key for hashing names.
 import {
   CreateAliasCommand,
   CreateKeyCommand,
+  DecryptCommand,
   DescribeKeyCommand,
+  GenerateDataKeyCommand,
+  GenerateMacCommand,
   KMSClient,
   type CreateKeyCommandInput,
 } from '@aws-sdk/client-kms'
@@ -10,12 +13,31 @@ import { config } from '../config.ts'
 
 export const VAULT_KEY = `alias/${config.AWS_NAME_PREFIX}-vault`
 export const LEDGER_KEY = `alias/${config.AWS_NAME_PREFIX}-ledger`
+const HASH_KEY = `alias/${config.AWS_NAME_PREFIX}-hash`
 
 export const kms = new KMSClient()
 
 export async function createKeys() {
   await createKey(VAULT_KEY, { KeySpec: 'SYMMETRIC_DEFAULT', KeyUsage: 'ENCRYPT_DECRYPT' })
   await createKey(LEDGER_KEY, { KeySpec: 'ECC_NIST_P256', KeyUsage: 'SIGN_VERIFY' })
+  await createKey(HASH_KEY, { KeySpec: 'HMAC_256', KeyUsage: 'GENERATE_VERIFY_MAC' })
+}
+
+// A new key for one candidate, already wrapped by the master key. Only the wrapped form is ever stored.
+export async function newWrappedKey() {
+  const { CiphertextBlob } = await kms.send(new GenerateDataKeyCommand({ KeyId: VAULT_KEY, KeySpec: 'AES_256' }))
+  return Buffer.from(CiphertextBlob!).toString('base64')
+}
+
+export async function unwrapKey(wrappedKey: string) {
+  const { Plaintext } = await kms.send(new DecryptCommand({ KeyId: VAULT_KEY, CiphertextBlob: Buffer.from(wrappedKey, 'base64') }))
+  return Plaintext!
+}
+
+// The same text always gives the same hash, but without the key nobody can test guesses against it.
+export async function keyedHash(text: string) {
+  const { Mac } = await kms.send(new GenerateMacCommand({ KeyId: HASH_KEY, MacAlgorithm: 'HMAC_SHA_256', Message: Buffer.from(text) }))
+  return Buffer.from(Mac!).toString('hex')
 }
 
 async function createKey(alias: string, settings: CreateKeyCommandInput) {

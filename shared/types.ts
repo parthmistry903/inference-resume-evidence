@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 export const MAX_FILES = 100
 export const MAX_FILE_BYTES = 10 * 1024 * 1024
+export const MAX_PAGES = 10
 
 const id = z.string().min(1).max(100)
 
@@ -215,4 +216,5 @@ export const WebhookEvent = z.object({
   eventId: id,
   jobId: id,
   file: z.string().min(1), // the PDF, in base64
+  candidateName: z.string().trim().min(1).max(200).optional(),
 })

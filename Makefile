@@ -1,4 +1,4 @@
-.PHONY: up down reset seed test logs
+.PHONY: up down reset seed test eval logs
 
 # Build and start everything, then wait until every part is healthy
 up: .env
@@ -21,6 +21,12 @@ test:
 	npm run typecheck
 	npm run lint
 	npm test
+
+# Measure the document engine on 1,300 generated resumes. Takes about 4 minutes and needs no Docker
+eval:
+	cd backend && node src/seed/eval.ts rules
+	cd backend && node src/seed/eval.ts ocr-clean
+	cd backend && node src/seed/eval.ts ocr-attacks
 
 logs:
 	docker compose logs --follow api parser worker

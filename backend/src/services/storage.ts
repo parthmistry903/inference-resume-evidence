@@ -1,8 +1,10 @@
-// S3: the original files, and later the locked ledger copies.
+// S3: the original files and page pictures, and later the locked ledger copies.
 import {
   CreateBucketCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
@@ -61,6 +63,17 @@ export const uploadLink = (applicationId: string, size: number) =>
 
 export const savePdf = (applicationId: string, bytes: Uint8Array) =>
   s3.send(new PutObjectCommand({ Bucket: RAW, Key: pdfKey(applicationId), Body: bytes }))
+
+export const savePage = (applicationId: string, page: number, png: Uint8Array) =>
+  s3.send(new PutObjectCommand({ Bucket: RAW, Key: `${applicationId}/page-${page}.png`, Body: png, ContentType: 'image/png' }))
+
+// Deletes the PDF and its page pictures: at most 11 files, so one list is always enough.
+export async function deleteFiles(applicationId: string) {
+  const { Contents } = await s3.send(new ListObjectsV2Command({ Bucket: RAW, Prefix: `${applicationId}/` }))
+  if (!Contents?.length) return
+  const { Errors } = await s3.send(new DeleteObjectsCommand({ Bucket: RAW, Delete: { Objects: Contents.map(({ Key }) => ({ Key })) } }))
+  if (Errors?.length) throw new Error(`Could not delete ${Errors.length} files`) // S3 answers "OK" even then
+}
 
 // Reads only the first five bytes. The answer also carries the full size.
 export async function peekPdf(applicationId: string): Promise<FileStart | undefined> {

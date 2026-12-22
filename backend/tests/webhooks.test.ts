@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from '@jest/globals'
 import { MAX_FILE_BYTES } from '../../shared/types.ts'
 import { applications } from '../src/services/db.ts'
 import { readPdf } from '../src/services/storage.ts'
+import { readPerson, savePerson } from '../src/services/vault.ts'
 import { countMessages, createJob, PDF, sendWebhook, signInAs, startApi, stopApi } from './helpers.ts'
 
 let jobId: string
@@ -22,6 +23,18 @@ test('the same webhook twice, even at the same moment, creates one application',
   responses.push(await sendWebhook(event))
   expect(responses.map((response) => response.status)).toEqual([202, 202, 202])
   expect(await applications.countDocuments({ externalEventId: event.eventId })).toBe(1)
+})
+
+test('the name from the ATS waits in the vault, and never replaces what the parser saved', async () => {
+  const event = { ...newEvent(), candidateName: 'Ana Moreau' }
+  const { applicationId } = (await (await sendWebhook(event)).json()) as { applicationId: string }
+  expect(await readPerson(applicationId)).toMatchObject({ name: 'Ana Moreau', lines: [] })
+  expect(JSON.stringify(await applications.findOne({ _id: applicationId }))).not.toContain('Moreau')
+
+  await savePerson(applicationId, { name: 'Ana Moreau', email: 'ana@mail.example', phone: null, lines: [], hiddenText: [], notes: [] })
+  await applications.updateOne({ _id: applicationId }, { $set: { status: 'UPLOADING' } }) // as a slow second delivery saw it
+  await sendWebhook(event)
+  expect(await readPerson(applicationId)).toMatchObject({ email: 'ana@mail.example' })
 })
 
 test('repeating a webhook does not restart a finished resume', async () => {

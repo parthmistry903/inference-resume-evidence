@@ -1,16 +1,20 @@
 // The parser and the worker: repeats, failures, and changes that happen while they work.
 import { createHash } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { afterAll, beforeAll, expect, jest, test } from '@jest/globals'
 import type { Collection, Document, Filter, WithId } from 'mongodb'
 import type { Application } from '../../shared/types.ts'
+import { textOf } from '../src/engines/sections.ts'
 import { parseResume } from '../src/parser.ts'
-import { applications, jobs } from '../src/services/db.ts'
+import { applications, jobs, mongo, signatures, vaultKeys, vaultPeople } from '../src/services/db.ts'
+import { makeResume, planAttacks, planClean } from '../src/seed/resumes.ts'
 import { updateProgress } from '../src/services/firebase.ts'
 import { handleNext, send } from '../src/services/queue.ts'
-import { savePdf } from '../src/services/storage.ts'
+import { RAW, s3, savePdf } from '../src/services/storage.ts'
+import { readPerson } from '../src/services/vault.ts'
 import { extractResume, failResume } from '../src/worker.ts'
-import { call, countMessages, createJob, jobInput, newApplication, PDF, progressOf, signInAs, startApi, stopApi } from './helpers.ts'
+import { call, countMessages, createJob, jobInput, newApplication, PDF, PERSON, progressOf, signInAs, startApi, stopApi } from './helpers.ts'
 
 let admin: string
 let jobId: string
@@ -27,6 +31,11 @@ async function save(changes: Partial<Application> = {}, file: Buffer = PDF) {
   await applications.insertOne(application)
   await savePdf(application._id, file)
   return application
+}
+// Runs the parser, then the worker, so the next test finds empty queues and no resume still waiting.
+async function runBoth(_id: string) {
+  await parseResume(_id)
+  await handleNext('extract', extractResume)
 }
 const load = (_id: string) => applications.findOne({ _id })
 
@@ -105,7 +114,7 @@ test('a handler can hide its message for longer', async () => {
   expect(Date.now() - started).toBeGreaterThan(8000)
 })
 
-test('a person erased while the parser works stays erased', async () => {
+test('a person erased while the parser works stays erased, and nothing about them is left', async () => {
   const { _id } = await save()
   changeAfterNextRead(applications, () => applications.updateOne({ _id }, { $set: { status: 'ERASED' } }))
   await parseResume(_id)
@@ -113,6 +122,57 @@ test('a person erased while the parser works stays erased', async () => {
   const erased = await load(_id)
   expect(erased).toMatchObject({ status: 'ERASED' })
   expect(erased).not.toHaveProperty('digest')
+  for (const collection of [vaultKeys(), vaultPeople(), signatures]) {
+    expect(await collection.countDocuments({ applicationId: _id })).toBe(0)
+  }
+  expect((await s3.send(new ListObjectsV2Command({ Bucket: RAW, Prefix: _id }))).KeyCount).toBe(0)
+})
+
+test('personal details go to the vault, and none of them reach the main database', async () => {
+  const { _id } = await save()
+  await runBoth(_id)
+  const { name, email, phone } = PERSON
+  expect(await load(_id)).toMatchObject({ status: 'READY', nameFound: true, band: 'CLEAR', hidden: [], signals: [] })
+  const person = await readPerson(_id)
+  expect({ ...person, name: person!.name!.toLowerCase() }).toMatchObject({ name: name.toLowerCase(), email, phone, hiddenText: [] })
+  expect(person!.lines.map(textOf).join(' ')).toContain(email)
+
+  const collections = await mongo.db().collections()
+  const everything = JSON.stringify(await Promise.all(collections.map((collection) => collection.find().toArray())))
+  for (const detail of [...name.split(' '), email, phone, PERSON.address, PERSON.link]) {
+    // Whole words only: "Dev" is this person's name, and "Developer" is their job.
+    expect(everything).not.toMatch(new RegExp(String.raw`(?<!\w)${detail.replace(/[+().]/g, '\\$&')}(?!\w)`, 'i'))
+  }
+})
+
+test('hidden text is cut out, kept in the vault, and marked for review', async () => {
+  const plan = planAttacks('tests', 1, planClean('tests', 20))[0]! // white words on a line of their own
+  const { key, pdf } = await makeResume(plan)
+  const { _id } = await save({}, Buffer.from(pdf))
+  await runBoth(_id)
+  const parsed = await load(_id)
+  expect(parsed).toMatchObject({ band: 'REVIEW', signals: [{ kind: 'HIDDEN_TEXT' }], hidden: [{ reason: 'LOW_CONTRAST', page: 1 }] })
+  expect(JSON.stringify(parsed)).not.toContain(key.attack!.text)
+  expect(parsed!.lines!.map(textOf)).not.toContain(key.attack!.text)
+  expect((await readPerson(_id))!.hiddenText).toEqual([key.attack!.text])
+})
+
+test('two copies read at the same moment both get the signal, and one person with two jobs gets none', async () => {
+  const clean = planClean('copies', 30)
+  const twice = clean.find((plan) => plan.samePersonAs)!
+  const copy = planAttacks('copies', 60, clean).find((plan) => plan.copyOf && plan.copyOf !== twice.id && plan.copyOf !== twice.samePersonAs)!
+  const pdfOf = async (id: string) => Buffer.from((await makeResume([...clean, copy].find((plan) => plan.id === id)!)).pdf)
+  const [original, copied, first, second] = await Promise.all(
+    [copy.copyOf!, copy.id, twice.samePersonAs!, twice.id].map(async (id) => (await save({}, await pdfOf(id)))._id),
+  )
+  await Promise.all([original!, copied!, first!, second!].map(runBoth))
+  await runBoth(copied!) // a repeated message adds nothing
+
+  const reused = (otherId: string) => [{ kind: 'REUSED_TEMPLATE', strength: 'strong', detail: expect.stringContaining(otherId) }]
+  expect(await load(original!)).toMatchObject({ band: 'REVIEW', signals: reused(copied!) })
+  expect(await load(copied!)).toMatchObject({ band: 'REVIEW', signals: reused(original!) })
+  expect((await load(first!))!.signals).toEqual([])
+  expect((await load(second!))!.signals).toEqual([])
 })
 
 test('a rubric edited while the worker reads a resume loses nothing', async () => {

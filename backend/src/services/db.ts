@@ -1,6 +1,6 @@
 // The two databases. "inference" holds no direct personal details; "vault" holds only encrypted ones.
-import { MongoClient, type Filter } from 'mongodb'
-import type { Application, Batch, Job, Status } from '../../../shared/types.ts'
+import { MongoClient, type Filter, type MongoServerError } from 'mongodb'
+import type { Application, Batch, Job, Signature, Status, VaultKey, VaultPerson } from '../../../shared/types.ts'
 import { config } from '../config.ts'
 
 export const mongo = new MongoClient(config.MONGO_URL)
@@ -10,15 +10,33 @@ const db = mongo.db() // the database named in the URL
 export const jobs = db.collection<Job>('jobs')
 export const batches = db.collection<Batch>('batches')
 export const applications = db.collection<Application>('applications')
+export const signatures = db.collection<Signature>('signatures')
+
+// Only services/vault.ts uses these two. They throw in the worker, which has no vault login.
+const vaultDb = () => {
+  if (!vaultMongo) throw new Error('This program has no login for the vault')
+  return vaultMongo.db()
+}
+export const vaultKeys = () => vaultDb().collection<VaultKey>('keys')
+export const vaultPeople = () => vaultDb().collection<VaultPerson>('people')
 
 export async function createIndexes() {
   await batches.createIndex({ jobId: 1 })
+  await signatures.createIndex({ applicationId: 1 }, { unique: true })
+  await signatures.createIndex({ bandKeys: 1 })
+  await vaultKeys().createIndex({ applicationId: 1 }, { unique: true })
+  await vaultPeople().createIndex({ applicationId: 1 }, { unique: true })
   await applications.createIndex({ jobId: 1, status: 1 })
   await applications.createIndex({ batchId: 1 })
   await applications.createIndex(
     { externalEventId: 1 },
     { unique: true, partialFilterExpression: { externalEventId: { $exists: true } } },
   )
+}
+
+// For inserts that may be repeated: the unique index refuses the second one, and that is fine.
+export const ignoreDuplicate = (error: MongoServerError) => {
+  if (error.code !== 11000) throw error
 }
 
 export async function pingDatabases() {

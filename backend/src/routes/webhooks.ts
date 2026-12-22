@@ -1,13 +1,13 @@
 // Resumes sent by an ATS (applicant tracking system). There is no login: the signature proves who sent it.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import express, { Router, type Request } from 'express'
-import type { MongoServerError } from 'mongodb'
 import { Application, Batch, WebhookEvent } from '../../../shared/types.ts'
 import { config } from '../config.ts'
 import { pdfProblem } from '../engines/pdf.ts'
 import { checkInput, HttpError, limitPerMinute } from '../http.ts'
-import { applications, batches } from '../services/db.ts'
+import { applications, batches, ignoreDuplicate } from '../services/db.ts'
 import { savePdf } from '../services/storage.ts'
+import { saveKnownName } from '../services/vault.ts'
 import { sendQueued } from './batches.ts'
 import { findOpenJob } from './jobs.ts'
 
@@ -32,15 +32,11 @@ function readSignedBody(req: Request): unknown {
   }
 }
 
-const ignoreDuplicate = (error: MongoServerError) => {
-  if (error.code !== 11000) throw error
-}
-
 export const webhookRoutes = Router()
 
 // 14 MB holds a 10 MB file in base64.
 webhookRoutes.post('/webhooks/ats', limitPerMinute(120), express.raw({ type: () => true, limit: '14mb' }), async (req, res) => {
-  const { eventId, jobId, file } = checkInput(WebhookEvent, readSignedBody(req))
+  const { eventId, jobId, file, candidateName } = checkInput(WebhookEvent, readSignedBody(req))
   const bytes = Buffer.from(file, 'base64')
   const problem = pdfProblem({ size: bytes.length, start: bytes })
   if (problem) throw new HttpError(400, 'INVALID_INPUT', problem)
@@ -61,6 +57,7 @@ webhookRoutes.post('/webhooks/ats', limitPerMinute(120), express.raw({ type: () 
   // A crash can leave it at either of these steps; the ATS sends again and we carry on from there.
   if (status === 'UPLOADING') {
     await savePdf(_id, bytes)
+    if (candidateName) await saveKnownName(_id, candidateName)
     await applications.updateOne({ _id, status: 'UPLOADING' }, { $set: { status: 'QUEUED' } })
   }
   await sendQueued({ _id })

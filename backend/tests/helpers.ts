@@ -3,16 +3,20 @@ import { createHmac, randomUUID } from 'node:crypto'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { jest } from '@jest/globals'
-import { DeleteObjectCommand } from '@aws-sdk/client-s3'
 import { GetQueueAttributesCommand } from '@aws-sdk/client-sqs'
 import type { Application, Job } from '../../shared/types.ts'
 import { app, setUp } from '../src/api.ts'
+import { stopOcr } from '../src/engines/ocr.ts'
+import { makeResume, planClean } from '../src/seed/resumes.ts'
 import { applications, mongo, vaultMongo } from '../src/services/db.ts'
 import { auth, firestore } from '../src/services/firebase.ts'
 import { sqs, urlOf, type Queue } from '../src/services/queue.ts'
-import { pdfKey, RAW, s3 } from '../src/services/storage.ts'
+import { deleteFiles } from '../src/services/storage.ts'
 
-export const PDF = Buffer.from('%PDF-1.7\nInvented resume')
+// A complete invented resume, and the answers that belong to it
+const first = await makeResume(planClean('tests', 1)[0]!)
+export const PDF = Buffer.from(first.pdf)
+export const PERSON = first.key.contact
 
 let server: Server
 let address: string
@@ -28,10 +32,10 @@ export async function stopApi() {
   server.closeAllConnections()
   server.close()
   // Some of these files are 10 MB.
-  for (const { _id } of await applications.find().toArray()) {
-    await s3.send(new DeleteObjectCommand({ Bucket: RAW, Key: pdfKey(_id) }))
-  }
+  for (const { _id } of await applications.find().toArray()) await deleteFiles(_id)
+  await stopOcr()
   await mongo.db().dropDatabase()
+  await vaultMongo!.db().dropDatabase()
   await mongo.close()
   await vaultMongo!.close()
   await firestore.terminate()
