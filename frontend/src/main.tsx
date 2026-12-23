@@ -33,3 +33,6 @@ const router = createBrowserRouter([
 ])
 
 createRoot(document.getElementById('root')!).render(<RouterProvider router={router} />)
+
+// Visit counter, only on the live address. It never sees a file.
+if (location.hostname === 'inference.parthmistry.me') document.head.append(Object.assign(document.createElement('script'), { src: '/v/v.js', async: true }))
